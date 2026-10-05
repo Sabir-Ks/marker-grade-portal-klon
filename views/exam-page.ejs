@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İmtahan Yoxlama Səhifəsi | Mərhələ <%= stage %>, Hissə <%= part %></title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 15px 20px;
+            color: #212529;
+        }
+        .container {
+            max-width: 1540px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.07);
+            padding: 24px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #edf2f7;
+            padding-bottom: 14px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .header h2 {
+            margin: 0;
+            font-size: 21px;
+            color: #1a202c;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .stage-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 5px 12px;
+            border-radius: 20px;
+            background: #1e3a8a;
+            color: #ffffff;
+            letter-spacing: 0.3px;
+        }
+        .stage-pill.part2 {
+            background: #7c3aed;
+        }
+        .stage-pill.stage2 {
+            background: #0d9488;
+        }
+        .header .badge-total {
+            font-size: 13px;
+            font-weight: 500;
+            color: #4a5568;
+            background: #edf2f7;
+            padding: 4px 10px;
+            border-radius: 12px;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .user-tag {
+            font-size: 13px;
+            color: #475569;
+            background: #f1f5f9;
+            padding: 5px 12px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        .btn-exit {
+            font-size: 12.5px;
+            color: #ef4444;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 6px;
+            border: 1px solid #fca5a5;
+            background: #fff;
+            transition: all 0.2s;
+        }
+        .btn-exit:hover {
+            background: #fee2e2;
+        }
+
+        /* Matris Aç/Gizlət Başlıq Düyməsi */
+        .btn-toggle-matrix {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #eff6ff;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+        .btn-toggle-matrix:hover {
+            background: #dbeafe;
+            border-color: #93c5fd;
+            transform: translateY(-1px);
+        }
+        .btn-toggle-matrix.active {
+            background: #1e40af;
+            color: #ffffff;
+            border-color: #1e3a8a;
+        }
+        .btn-toggle-matrix.active .matrix-pill-count {
+            background: rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+        }
+        .matrix-pill-count {
+            font-size: 11.5px;
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-weight: 800;
+        }
+
+        /* Sağ Tərəf Collapsible Tapşırıqlar Paneli */
+        .tasks-drawer {
+            position: fixed;
+            top: 75px;
+            right: 0;
+            width: 320px;
+            max-height: calc(100vh - 95px);
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-right: none;
+            border-radius: 16px 0 0 16px;
+            box-shadow: -6px 8px 30px rgba(15, 23, 42, 0.16);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .tasks-drawer.collapsed {
+            transform: translateX(100%);
+        }
+
+        /* Yan Tutacaq (Drawer Handle) */
+        .tasks-drawer-handle {
+            position: absolute;
+            left: -48px;
+            top: 24px;
+            width: 48px;
+            background: #1e3a8a;
+            color: #ffffff;
+            border: 1px solid #1e3a8a;
+            border-right: none;
+            border-radius: 12px 0 0 12px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 4px;
+            gap: 6px;
+            box-shadow: -4px 4px 14px rgba(0, 0, 0, 0.16);
+            user-select: none;
+            transition: background 0.2s, transform 0.2s;
+            outline: none;
+        }
+
+        .tasks-drawer-handle:hover {
+            background: #2563eb;
+        }
+
+        .tasks-drawer-handle .handle-arrow {
+            font-size: 12px;
+            font-weight: 800;
+            transition: transform 0.3s ease;
+        }
+
+        .tasks-drawer:not(.collapsed) .tasks-drawer-handle .handle-arrow {
+            transform: rotate(180deg);
+        }
+
+        .tasks-drawer-handle .handle-icon {
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .tasks-drawer-handle .handle-badge {
+            font-size: 10px;
+            font-weight: 800;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 6px;
+            padding: 2px 4px;
+            text-align: center;
+            line-height: 1.1;
+            white-space: nowrap;
+        }
+
+        /* Drawer Başlığı və Tərəqqi */
+        .drawer-header {
+            padding: 16px 18px 12px 18px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+            border-radius: 16px 0 0 0;
+        }
+
+        .drawer-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .drawer-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .drawer-close-btn {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            color: #475569;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            outline: none;
+        }
+
+        .drawer-close-btn:hover {
+            background: #fee2e2;
+            color: #dc2626;
+            border-color: #fca5a5;
+        }
+
+        .drawer-progress-row {
+            margin-bottom: 10px;
+        }
+
+        .drawer-progress-bar-bg {
+            width: 100%;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 4px;
+        }
+
+        .drawer-progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: #16a34a;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .drawer-progress-text {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #64748b;
+            text-align: right;
+        }
+
+        .drawer-legend {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #64748b;
+            padding-top: 4px;
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .legend-dot.scored {
+            background: #16a34a;
+        }
+
+        .legend-dot.active {
+            background: #2563eb;
+        }
+
+        .legend-dot.pending {
+            background: #cbd5e1;
+        }
+
+        /* Drawer Gövdəsi */
+        .drawer-body {
+            padding: 18px 16px;
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* 25 sual üçün 5x5 MATRİKS */
+        .page-tabs.matrix-5x5 {
+            display: grid;
+            grid-template-columns: repeat(5, 46px);
+            gap: 10px;
+            justify-content: center;
+            width: fit-content;
+        }
+
+        /* 5 sual üçün sıra */
+        .page-tabs.row-flex {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* Yumru Düymə Stili */
+        .tab-circle-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 1.5px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            outline: none;
+            line-height: 1;
+        }
+
+        .tab-circle-btn:hover {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+            transform: translateY(-2px);
+        }
+
+        /* Aktiv (Cari baxılan) sual */
+        .tab-circle-btn.active {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #1d4ed8;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35), 0 3px 8px rgba(0, 0, 0, 0.12);
+            transform: scale(1.08);
+            z-index: 2;
+        }
+
+        /* İşlənəndə (bal veriləndə) YAŞIL */
+        .tab-circle-btn.scored {
+            background: #16a34a !important;
+            color: #ffffff !important;
+            border-color: #15803d !important;
+            box-shadow: 0 2px 6px rgba(22, 163, 74, 0.35);
+        }
+
+        /* Həm aktiv, həm də işlənmişdirsə: yaşıl fon + mavi kontur */
+        .tab-circle-btn.active.scored {
+            background: #16a34a !important;
+            color: #ffffff !important;
+            border-color: #15803d !important;
+            box-shadow: 0 0 0 3px #2563eb, 0 4px 10px rgba(0, 0, 0, 0.2) !important;
+            transform: scale(1.1);
+            z-index: 3;
+        }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 22px;
+            align-items: start;
+        }
+        @media (max-width: 1024px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Image Viewer Section */
+        .image-viewer-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .image-tab-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 10px 14px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .image-tabs-group {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .img-tab-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .img-tab-btn:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+        .img-tab-btn.active {
+            background: #0f172a;
+            color: #ffffff;
+            border-color: #0f172a;
+            box-shadow: 0 2px 6px rgba(15,23,42,0.25);
+        }
+        .img-tab-btn .tab-icon {
+            font-size: 14px;
+        }
+
+        .viewer-tools {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .tool-btn {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            line-height: 1;
+        }
+        .tool-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+            border-color: #94a3b8;
+        }
+
+        .image-status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f1f5f9;
+            padding: 6px 14px;
+            font-size: 12px;
+            color: #475569;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .status-left {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .status-indicator {
+            color: #22c55e;
+            font-size: 10px;
+        }
+        .status-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .info-pill {
+            background: #e2e8f0;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 11px;
+            color: #334155;
+        }
+        .filename-pill {
+            max-width: 220px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .image-viewport {
+            position: relative;
+            background: #1e2530;
+            min-height: 520px;
+            height: 580px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            user-select: none;
+        }
+        .image-viewport:active {
+            cursor: grabbing;
+        }
+        .image-stage {
+            position: absolute;
+            transform-origin: center center;
+            transition: transform 0.05s ease-out;
+            will-change: transform;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .question-img {
+            max-width: 95%;
+            max-height: 540px;
+            height: auto;
+            border-radius: 4px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+            pointer-events: none;
+            background-color: #ffffff;
+        }
+        .viewport-hint {
+            position: absolute;
+            bottom: 10px;
+            right: 12px;
+            background: rgba(15, 23, 42, 0.75);
+            color: #e2e8f0;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+        }
+
+        /* Evaluation Panel */
+        .eval-panel {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .eval-panel h3 {
+            margin-top: 0;
+            margin-bottom: 6px;
+            color: #0f172a;
+            font-size: 18px;
+        }
+        .eval-panel .eval-meta {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .eval-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .form-group {
+            margin-bottom: 18px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #334155;
+            font-size: 14px;
+        }
+        .score-select {
+            width: 100%;
+            padding: 10px 14px;
+            font-size: 15px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            background-color: #fff;
+            color: #1e293b;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .score-select:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+        }
+        .comment-textarea {
+            width: 100%;
+            padding: 12px 14px;
+            font-size: 14px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            resize: vertical;
+            min-height: 120px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            line-height: 1.5;
+        }
+        .comment-textarea:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+        }
+
+        /* 1-ci Mərhələ, 2-ci Hissə üçün Etalon Qeydi Bloku */
+        .etalon-note-box {
+            background: #fdfbf7;
+            border: 1.5px solid #fed7aa;
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+        }
+        .etalon-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .etalon-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #9a3412;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .etalon-badge {
+            background: #ea580c;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 12px;
+        }
+        .etalon-content {
+            font-size: 13.5px;
+            color: #431407;
+            line-height: 1.55;
+            background: #ffffff;
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid #ffedd5;
+        }
+        .etalon-hint {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #c2410c;
+        }
+
+        /* Qaralama Yadda Saxla Paneli */
+        .task-save-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px dashed #cbd5e1;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .task-action-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn-task-nav {
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 7px;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-task-nav:hover:not(:disabled) {
+            background: #e2e8f0;
+            color: #0f172a;
+            border-color: #94a3b8;
+        }
+        .btn-task-nav:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background: #f8fafc;
+            color: #94a3b8;
+            border-color: #e2e8f0;
+        }
+        .btn-save-task {
+            background: #2563eb;
+            color: #ffffff;
+            border: 1.5px solid #1d4ed8;
+            padding: 8px 18px;
+            border-radius: 7px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(37,99,235,0.2);
+        }
+        .btn-save-task:hover:not(:disabled) {
+            background: #1d4ed8;
+            border-color: #1e40af;
+            color: #ffffff;
+        }
+        .btn-save-task:disabled {
+            background: #f1f5f9 !important;
+            color: #94a3b8 !important;
+            border-color: #cbd5e1 !important;
+            cursor: not-allowed !important;
+            opacity: 0.55 !important;
+            box-shadow: none !important;
+        }
+        .btn-save-task.saved {
+            background: #16a34a !important;
+            border-color: #15803d !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+        }
+        .save-status-msg {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .bottom-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 2px solid #edf2f7;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .bottom-status-hint {
+            font-size: 13px;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn {
+            padding: 10px 22px;
+            font-size: 15px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-nav {
+            background-color: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-nav:hover:not(:disabled) {
+            background-color: #e2e8f0;
+            color: #0f172a;
+        }
+        .btn:disabled {
+            background-color: #f1f5f9;
+            color: #94a3b8;
+            border-color: #e2e8f0;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .btn-finish {
+            background-color: #16a34a;
+            color: #ffffff;
+            font-size: 15px;
+            box-shadow: 0 2px 6px rgba(22,163,74,0.3);
+        }
+        .btn-finish:hover:not(:disabled) {
+            background-color: #15803d;
+        }
+        .btn-finish:disabled {
+            background-color: #94a3b8 !important;
+            color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            cursor: not-allowed !important;
+            opacity: 0.6 !important;
+            box-shadow: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <div class="header-left">
+            <h2>
+                <span>Yoxlama Paneli: Sual <span id="questionNum">1</span></span>
+                <span class="badge-total">Cəmi: <%= images.length %> tapşırıq</span>
+            </h2>
+            
+            <% if (stage === 1 && part === 1) { %>
+                <span class="stage-pill">1-ci Mərhələ: 1-ci Hissə (İlkin Qiymətləndirmə)</span>
+            <% } else if (stage === 1 && part === 2) { %>
+                <span class="stage-pill part2">1-ci Mərhələ: 2-ci Hissə (Etalon Qeydləri ilə Müqayisə)</span>
+            <% } else if (stage === 2 && part === 1) { %>
+                <span class="stage-pill stage2">2-ci Mərhələ: 1-ci Hissə (Kütləvi Qiymətləndirmə)</span>
+            <% } else if (stage === 2 && part === 2) { %>
+                <span class="stage-pill part2">2-ci Mərhələ: 2-ci Hissə (Qiymətləndirmənin Təkrar Nəzərdən Keçirilməsi)</span>
+            <% } %>
+        </div>
+
+        <div class="header-right">
+            <button type="button" id="headerToggleBtn" class="btn-toggle-matrix" onclick="toggleTasksDrawer()" title="Tapşırıqlar siyahısını aç / gizlət">
+                <span>📋</span> Tapşırıqlar <span class="matrix-pill-count" id="headerMatrixCount">0/<%= images.length %></span>
+            </button>
+            <span class="user-tag">Marker: <strong><%= user.SAA %></strong> (FİN: <%= user.FIN %>)</span>
+            <a href="/dashboard" class="btn-exit" onclick="return confirm('İmtahandan çıxıb əsas səhifəyə qayıtmaq istəyirsiniz?');">Əsas səhifəyə qayıt</a>
+        </div>
+    </div>
+
+    <!-- Sağ Tərəf Collapsible Tapşırıqlar Paneli (Açılıb-Gizlədilən Siyahı) -->
+    <div id="tasksDrawer" class="tasks-drawer collapsed">
+        <!-- Yan Tutacaq (Daimi ekranda görünən aç/bağla tutacağı) -->
+        <button type="button" class="tasks-drawer-handle" onclick="toggleTasksDrawer()" title="Tapşırıqlar Siyahısını Aç / Gizlət">
+            <span class="handle-arrow">◀</span>
+            <span class="handle-icon">📋</span>
+            <span class="handle-badge" id="drawerMiniCount">0/<%= images.length %></span>
+        </button>
+
+        <div class="drawer-header">
+            <div class="drawer-title-row">
+                <div class="drawer-title">
+                    <span>📋</span>
+                    <span>Tapşırıqlar (<%= images.length %>)</span>
+                </div>
+                <button type="button" class="drawer-close-btn" onclick="toggleTasksDrawer(false)" title="Paneli Gizlət">
+                    ✕ Gizlət
+                </button>
+            </div>
+            
+            <div class="drawer-progress-row">
+                <div class="drawer-progress-bar-bg">
+                    <div class="drawer-progress-bar-fill" id="drawerProgressFill"></div>
+                </div>
+                <div class="drawer-progress-text" id="drawerProgressText">0 / <%= images.length %> tamamlanıb</div>
+            </div>
+
+            <div class="drawer-legend">
+                <span class="legend-item"><span class="legend-dot scored"></span> İşlənib</span>
+                <span class="legend-item"><span class="legend-dot active"></span> Cari</span>
+                <span class="legend-item"><span class="legend-dot pending"></span> Gözləyir</span>
+            </div>
+        </div>
+
+        <div class="drawer-body">
+            <div class="page-tabs <%= images.length === 25 ? 'matrix-5x5' : 'row-flex' %>">
+                <% images.forEach((img, idx) => { 
+                    const task = (typeof tasks !== 'undefined' && tasks && tasks[idx]) ? tasks[idx] : null;
+                    const hasInitialScore = task && task.initialScore !== undefined && String(task.initialScore) !== '';
+                    const hasInitialComment = task && task.initialComment !== undefined && String(task.initialComment).trim() !== '';
+                    const isInitiallyScored = hasInitialScore && hasInitialComment;
+                %>
+                    <button type="button" 
+                            id="tab-<%= idx %>" 
+                            class="tab-circle-btn <%= idx === 0 ? 'active' : '' %> <%= isInitiallyScored ? 'scored' : '' %>" 
+                            onclick="goToPage(<%= idx %>)"
+                            title="Sual <%= idx + 1 %><%= task ? ' (№' + task.question + ')' : '' %>">
+                        <%= idx + 1 %>
+                    </button>
+                <% }); %>
+            </div>
+        </div>
+    </div>
+
+    <form id="examForm" onsubmit="return false;">
+        <div class="main-layout">
+            <!-- Şəkil göstərilən sahə və tablar -->
+            <div class="image-viewer-card">
+                <!-- Şəkil Görünüşü Tabları və Alətlər -->
+                <div class="image-tab-bar">
+                    <div class="image-tabs-group">
+                        <button type="button" 
+                                class="img-tab-btn active" 
+                                id="tabModeActual" 
+                                onclick="switchImageMode('actual')"
+                                title="Bu tapşırığa aid olan tələbə yazı işi">
+                            <span class="tab-icon">📝</span>
+                            <span>Yazı işi (Faktiki cavab)</span>
+                        </button>
+                        <button type="button" 
+                                class="img-tab-btn" 
+                                id="tabModeQuestion" 
+                                onclick="switchImageMode('question')"
+                                title="Bu tapşırığın sual mətni şəkli">
+                            <span class="tab-icon">❓</span>
+                            <span>Sual mətni</span>
+                        </button>
+                        <button type="button" 
+                                class="img-tab-btn" 
+                                id="tabModeMeyar" 
+                                onclick="switchImageMode('meyar')"
+                                title="Bu tapşırığın qiymətləndirmə meyarı">
+                            <span class="tab-icon">📋</span>
+                            <span>Meyar</span>
+                        </button>
+                    </div>
+
+                    <!-- Şəkil Baxış Alətləri: Zoom, Rotate, Reset, Fullscreen -->
+                    <div class="viewer-tools">
+                        <button type="button" class="tool-btn" onclick="zoomImage(0.2)" title="Böyüt (Zoom +)">🔍+</button>
+                        <button type="button" class="tool-btn" onclick="zoomImage(-0.2)" title="Kiçilt (Zoom -)">🔍-</button>
+                        <button type="button" class="tool-btn" onclick="rotateImage(-90)" title="Sola 90° fırlat">↺</button>
+                        <button type="button" class="tool-btn" onclick="rotateImage(90)" title="Sağa 90° fırlat">↻</button>
+                        <button type="button" class="tool-btn" onclick="resetTransform()" title="Görünüşü sıfırla">⟲</button>
+                        <button type="button" class="tool-btn" onclick="openFullscreen()" title="Yeni pəncərədə / Tam ölçüdə aç">⛶</button>
+                    </div>
+                </div>
+
+                <!-- Cari Şəkil Məlumat Paneli -->
+                <div class="image-status-bar">
+                    <div class="status-left">
+                        <span class="status-indicator">●</span>
+                        <span id="currentImageLabel">Baxılır: Sual 1 - Yazı işi</span>
+                    </div>
+                    <div class="status-right">
+                        <span class="info-pill" id="zoomIndicator">100%</span>
+                        <span class="info-pill filename-pill" id="imageFileInfo">
+                            <%= images.length > 0 ? images[0].split('/').pop() : '' %>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Şəklin yerləşdiyi interaktiv sahə -->
+                <div class="image-viewport" id="imageViewport">
+                    <div class="image-stage" id="imageStage">
+                        <img id="examImage" src="<%= images[0] %>" alt="İmtahan Şəkli" class="question-img">
+                    </div>
+                    <div class="viewport-hint">Şəkli hərəkət etdirmək üçün sürüşdürün | Böyüdüb-kiçiltmək üçün təkərdən istifadə edin</div>
+                </div>
+            </div>
+
+            <!-- Qiymətləndirmə Kartları (Hər sual üçün) -->
+            <div class="eval-panel">
+                <% images.forEach((img, idx) => { 
+                    const task = (typeof tasks !== 'undefined' && tasks && tasks[idx]) ? tasks[idx] : null;
+                    const initialScore = (task && task.initialScore !== undefined) ? String(task.initialScore) : '';
+                    const initialComment = (task && task.initialComment !== undefined) ? task.initialComment : '';
+                    const isInitiallyScored = (initialScore !== '' && initialComment.trim() !== '');
+                %>
+                    <div class="page-eval-card" 
+                         id="eval-card-<%= idx %>" 
+                         style="<%= idx === 0 ? 'display: block;' : 'display: none;' %>">
+                        <h3>Sual <%= idx + 1 %><%= task ? ' (№' + task.question + ')' : '' %> Qiymətləndirməsi</h3>
+                        <div class="eval-meta">
+                            <span>Fayl: <strong><%= task ? task.file : img.split('/').pop() %></strong></span>
+                            <% if (task) { %>
+                                <span>İmtahan: <strong><%= task.exam %></strong></span>
+                                <span>Sual №: <strong><%= task.question %></strong></span>
+                            <% } %>
+                        </div>
+
+                        <!-- Bal seçimi -->
+                        <div class="form-group">
+                            <label for="score_<%= idx + 1 %>">Bal / Qiymət seçimi:</label>
+                            <select name="score_<%= idx + 1 %>" 
+                                    id="score_<%= idx + 1 %>" 
+                                    class="score-select" 
+                                    onchange="onScoreChange(<%= idx %>)">
+                                <option value="">-- Bal seçin --</option>
+                                <option value="0" <%= initialScore === '0' ? 'selected' : '' %>>0 bal</option>
+                                <option value="1" <%= initialScore === '1' ? 'selected' : '' %>>1 bal</option>
+                                <option value="2" <%= initialScore === '2' ? 'selected' : '' %>>2 bal</option>
+                                <option value="3" <%= initialScore === '3' ? 'selected' : '' %>>3 bal</option>
+                            </select>
+                        </div>
+
+                        <!-- 1-ci Mərhələ, 2-ci Hissə üçün: Etalon Qeydi -->
+                        <% if (stage === 1 && part === 2 && task) { %>
+                            <div class="etalon-note-box">
+                                <div class="etalon-header">
+                                    <span class="etalon-title">📌 Etalon Qiymətləndirmə və Nümunə Rəy</span>
+                                    <% if (task.encoderResult !== undefined && task.encoderResult !== '') { %>
+                                        <span class="etalon-badge">Etalon Bal: <%= task.encoderResult %> bal</span>
+                                    <% } %>
+                                </div>
+                                <div class="etalon-content">
+                                    <%= task.encoderNote || 'Bu tapşırıq üçün nümunə rəy qeyd olunmayıb.' %>
+                                </div>
+                                <div class="etalon-hint">
+                                    ℹ️ Aşağıdakı sahədə 1-ci hissədə yazdığınız rəy göstərilir. Etalon qiymətləndirməni nəzərə alaraq balınızı və rəyinizi dəqiqləşdirə bilərsiniz.
+                                </div>
+                            </div>
+                        <% } %>
+
+                        <!-- Rəy / Qeyd -->
+                        <div class="form-group">
+                            <label for="comment_<%= idx + 1 %>">
+                                <% if (stage === 1 && part === 2) { %>
+                                    1-ci hissədə yazdığınız rəy (Redaktə edilə bilər):
+                                <% } else if (stage === 2 && part === 2) { %>
+                                    1-ci hissədə yazdığınız rəy (Dəyişdirilə və ya təsdiqlənə bilər):
+                                <% } else { %>
+                                    Marker qeydi / Rəy:
+                                <% } %>
+                            </label>
+                            <textarea name="comment_<%= idx + 1 %>" 
+                                      id="comment_<%= idx + 1 %>" 
+                                      class="comment-textarea" 
+                                      rows="6" 
+                                      oninput="onTaskInput(<%= idx %>)"
+                                      placeholder="Sual <%= idx + 1 %> üçün qiymətləndirmə əsaslandırması və ya marker rəyi daxil edin..."><%= initialComment %></textarea>
+                        </div>
+
+                        <!-- Hər tapşırıq üçün Əməliyyat Düymələri (Geri, Yadda saxla və irəli) -->
+                        <div class="task-save-bar">
+                            <div class="task-action-group">
+                                <button type="button" 
+                                        class="btn-task-nav" 
+                                        id="taskPrevBtn_<%= idx %>" 
+                                        onclick="changeImage(-1)" 
+                                        <%= idx === 0 ? 'disabled' : '' %>
+                                        title="Əvvəlki tapşırığa keç">
+                                    ← Əvvəlki
+                                </button>
+                                <button type="button" 
+                                        class="btn-save-task" 
+                                        id="btnSaveTask_<%= idx %>" 
+                                        onclick="saveAndNextTask(<%= idx %>)" 
+                                        <%= (!isInitiallyScored) ? 'disabled' : '' %>
+                                        title="<%= isInitiallyScored ? (idx === images.length - 1 ? 'Bu tapşırığı yadda saxla' : 'Yadda saxla və növbəti tapşırığa keç') : 'Bal və rəy daxil edildikdən sonra aktivləşəcək' %>">
+                                    <span class="save-icon" id="saveIcon_<%= idx %>">💾</span>
+                                    <span id="saveText_<%= idx %>"><%= idx === images.length - 1 ? 'Bu tapşırığı yadda saxla' : 'Yadda saxla və irəli →' %></span>
+                                </button>
+                            </div>
+                            <span class="save-status-msg" id="saveStatus_<%= idx %>"></span>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+        </div>
+
+        <!-- Aşağı Panel: Tərəqqi Məlumatı və İmtahanı Tamamla düyməsi -->
+        <div class="bottom-bar">
+            <div class="bottom-status-hint" id="bottomProgressHint">
+                <span>ℹ️</span>
+                <span>İmtahanı tamamlamaq üçün bütün <%= images.length %> tapşırığın balı və rəyi daxil edilməlidir.</span>
+            </div>
+            <div>
+                <button type="button" 
+                        id="finishBtn" 
+                        class="btn btn-finish" 
+                        onclick="finishExam()" 
+                        disabled 
+                        title="Bütün tapşırıqlar tamamlanmalıdır">
+                    İmtahanı Tamamla
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+    // Serverdən gələn məlumatlar
+    const currentStage = <%= stage %>;
+    const currentPart = <%= part %>;
+    const userFin = "<%= user.FIN %>";
+    const serverDraftData = <%- (typeof draftData !== 'undefined' && draftData) ? JSON.stringify(draftData) : 'null' %>;
+    const serverLastResetTime = <%= (typeof lastResetTime !== 'undefined' && lastResetTime) ? lastResetTime : 0 %>;
+    const draftStorageKey = `dim_exam_draft_${userFin}_${currentStage}_${currentPart}`;
+    const imageList = JSON.parse('<%- JSON.stringify(images) %>');
+    const rawTasks = <%- (typeof tasks !== 'undefined' && tasks) ? JSON.stringify(tasks) : 'null' %>;
+    const defaultMeyarImage = <%- JSON.stringify(typeof meyarImage !== 'undefined' && meyarImage ? meyarImage : '/public/image_meyar/1.jpg') %>;
+    const defaultQuestionImage = <%- JSON.stringify(typeof questionImage !== 'undefined' && questionImage ? questionImage : '/public/image_question/sual_Страница_1.jpg') %>;
+
+    // Hər tapşırıq üçün obyekt siyahısı
+    const taskList = rawTasks && rawTasks.length ? rawTasks : imageList.map(img => {
+        const file = img.split('/').pop();
+        const base = file.replace(/\.[^/.]+$/, '');
+        const p = base.split('_');
+        return {
+            path: img,
+            file: file,
+            oldname: p[0] || file,
+            exam: p[1] || '214',
+            question: p[2] || '58',
+            meyarImage: defaultMeyarImage,
+            questionImage: defaultQuestionImage
+        };
+    });
+
+    const totalPages = taskList.length;
+    let currentIndex = 0;
+    let currentMode = 'actual'; // 'actual' | 'question' | 'meyar'
+
+    // Transform (Zoom, Pan, Rotate) dəyişənləri
+    let zoomLevel = 1;
+    let rotationAngle = 0;
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+
+    // DOM Elementləri
+    const imgElement = document.getElementById('examImage');
+    const imageStage = document.getElementById('imageStage');
+    const imageViewport = document.getElementById('imageViewport');
+    const questionNum = document.getElementById('questionNum');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const currentImageLabel = document.getElementById('currentImageLabel');
+    const imageFileInfo = document.getElementById('imageFileInfo');
+    const zoomIndicator = document.getElementById('zoomIndicator');
+
+    const tabModeActual = document.getElementById('tabModeActual');
+    const tabModeQuestion = document.getElementById('tabModeQuestion');
+    const tabModeMeyar = document.getElementById('tabModeMeyar');
+
+    // Transform tətbiqi
+    function applyTransform() {
+        if (!imageStage) return;
+        imageStage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel}) rotate(${rotationAngle}deg)`;
+        if (zoomIndicator) {
+            zoomIndicator.textContent = `${Math.round(zoomLevel * 100)}%`;
+        }
+    }
+
+    // Zoom funksiyası
+    function zoomImage(delta) {
+        const newZoom = Math.min(Math.max(zoomLevel + delta, 0.4), 4.0);
+        zoomLevel = Math.round(newZoom * 100) / 100;
+        applyTransform();
+    }
+
+    // Fırlatma funksiyası
+    function rotateImage(deg) {
+        rotationAngle = (rotationAngle + deg) % 360;
+        applyTransform();
+    }
+
+    // Sıfırlama funksiyası
+    function resetTransform() {
+        zoomLevel = 1;
+        rotationAngle = 0;
+        panX = 0;
+        panY = 0;
+        applyTransform();
+    }
+
+    // Yeni pəncərədə və ya tam ekranda açmaq
+    function openFullscreen() {
+        if (imgElement && imgElement.src) {
+            window.open(imgElement.src, '_blank');
+        }
+    }
+
+    // Şəkil Tab Rejimini Dəyişmək ('actual', 'question', 'meyar')
+    function switchImageMode(mode) {
+        currentMode = mode;
+        updateImageDisplay();
+    }
+
+    // Cari rejimə və aktiv tapşırığa əsasən şəkli yeniləmək
+    function updateImageDisplay() {
+        tabModeActual.classList.toggle('active', currentMode === 'actual');
+        tabModeQuestion.classList.toggle('active', currentMode === 'question');
+        tabModeMeyar.classList.toggle('active', currentMode === 'meyar');
+
+        const currentTask = taskList[currentIndex] || {};
+        let targetSrc = '';
+        let labelText = '';
+        let fileText = '';
+
+        if (currentMode === 'actual') {
+            targetSrc = currentTask.path || imageList[currentIndex] || '';
+            labelText = `Baxılır: Sual ${currentIndex + 1} (№${currentTask.question || ''}) - Yazı işi`;
+            fileText = currentTask.file || (targetSrc ? targetSrc.split('/').pop() : '');
+        } else if (currentMode === 'question') {
+            targetSrc = currentTask.questionImage || defaultQuestionImage;
+            labelText = `Baxılır: Sual ${currentTask.question || ''} Mətni (İmtahan: ${currentTask.exam || ''})`;
+            fileText = targetSrc ? decodeURIComponent(targetSrc.split('/').pop()) : '';
+        } else if (currentMode === 'meyar') {
+            targetSrc = currentTask.meyarImage || defaultMeyarImage;
+            labelText = `Baxılır: Sual ${currentTask.question || ''} Meyarı (İmtahan: ${currentTask.exam || ''})`;
+            fileText = targetSrc ? decodeURIComponent(targetSrc.split('/').pop()) : '';
+        }
+
+        if (imgElement) {
+            imgElement.src = targetSrc;
+        }
+        if (currentImageLabel) {
+            currentImageLabel.textContent = labelText;
+        }
+        if (imageFileInfo) {
+            imageFileInfo.textContent = fileText;
+        }
+    }
+
+    // Müəyyən sual səhifəsinə keçid funksiyası
+    function goToPage(index) {
+        if (index < 0 || index >= totalPages) return;
+
+        const prevCard = document.getElementById(`eval-card-${currentIndex}`);
+        const prevTab = document.getElementById(`tab-${currentIndex}`);
+        if (prevCard) prevCard.style.display = 'none';
+        if (prevTab) prevTab.classList.remove('active');
+
+        currentIndex = index;
+
+        if (questionNum) questionNum.textContent = currentIndex + 1;
+
+        const currentCard = document.getElementById(`eval-card-${currentIndex}`);
+        const currentTab = document.getElementById(`tab-${currentIndex}`);
+        if (currentCard) currentCard.style.display = 'block';
+        if (currentTab) {
+            currentTab.classList.add('active');
+            currentTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        }
+
+        updateImageDisplay();
+
+        if (prevBtn) prevBtn.disabled = currentIndex === 0;
+        if (nextBtn) nextBtn.disabled = currentIndex === totalPages - 1;
+
+        // Cari kart daxilindəki Geri düyməsinin aktivliyi
+        const curPrevBtn = document.getElementById(`taskPrevBtn_${currentIndex}`);
+        if (curPrevBtn) curPrevBtn.disabled = (currentIndex === 0);
+
+        // Mobil və ya kiçik ekranlarda sual seçiləndə drawer avtomatik bağlansın
+        if (window.innerWidth < 768) {
+            toggleTasksDrawer(false);
+        }
+    }
+
+    // İrəli / Geri düymələri
+    function changeImage(direction) {
+        goToPage(currentIndex + direction);
+    }
+
+    // Bal və Rəy daxil edilməsi və düymələrin aktivlik statusunu tənzimləyən funksiya
+    function updateValidationAndButtons() {
+        let fullyCompletedCount = 0;
+
+        for (let i = 0; i < totalPages; i++) {
+            const pageNum = i + 1;
+            const scoreElem = document.getElementById(`score_${pageNum}`);
+            const commentElem = document.getElementById(`comment_${pageNum}`);
+            const saveBtn = document.getElementById(`btnSaveTask_${i}`);
+            const tab = document.getElementById(`tab-${i}`);
+
+            const hasScore = !!(scoreElem && scoreElem.value !== '');
+            const hasComment = !!(commentElem && commentElem.value.trim().length > 0);
+            const isComplete = hasScore && hasComment;
+
+            if (isComplete) {
+                fullyCompletedCount++;
+            }
+
+            // Hər tapşırığın Yadda Saxla düyməsi: həm bal, həm rəy yazılmalıdır
+            if (saveBtn) {
+                saveBtn.disabled = !isComplete;
+                if (!isComplete) {
+                    saveBtn.title = "Bal və rəy daxil edildikdən sonra aktivləşəcək";
+                } else {
+                    saveBtn.title = (i === totalPages - 1 ? "Bu tapşırığı yadda saxla" : "Yadda saxla və növbəti tapşırığa keç");
+                }
+            }
+
+            // Tapşırıqlar matrisindəki indikator yalnız hər ikisi olduqda yaşıl yansın
+            if (tab) {
+                tab.classList.toggle('scored', isComplete);
+            }
+        }
+
+        // İmtahanı Tamamla düyməsi yalnız bütün tapşırıqlar (məs. 5/5 və ya 25/25) tamamlandıqda aktiv olur
+        const finishBtn = document.getElementById('finishBtn');
+        const bottomHint = document.getElementById('bottomProgressHint');
+
+        if (finishBtn) {
+            const allCompleted = (fullyCompletedCount === totalPages && totalPages > 0);
+            finishBtn.disabled = !allCompleted;
+            if (allCompleted) {
+                finishBtn.title = "Bütün tapşırıqlar tamamlandı. İmtahanı tamamlaya bilərsiniz.";
+            } else {
+                finishBtn.title = `İmtahanı tamamlamaq üçün bütün ${totalPages} tapşırıq tamamlanmalıdır (${fullyCompletedCount}/${totalPages})`;
+            }
+        }
+
+        if (bottomHint) {
+            if (fullyCompletedCount === totalPages && totalPages > 0) {
+                bottomHint.innerHTML = `<span style="color: #16a34a; font-weight: 600;">✓ Bütün ${totalPages} tapşırıq tamamlandı. İmtahanı tamamlaya bilərsiniz.</span>`;
+            } else {
+                bottomHint.innerHTML = `<span>ℹ️</span> <span>İmtahanı tamamlamaq üçün bütün tapşırıqların balı və rəyi yazılmalıdır: <strong>${fullyCompletedCount} / ${totalPages}</strong> tamamlanıb.</span>`;
+            }
+        }
+
+        updateTasksProgress();
+    }
+
+    // Qiymət seçildikdə validasiya və tərəqqini yeniləyir
+    function onScoreChange(pageIndex) {
+        updateValidationAndButtons();
+    }
+
+    // Sürüşdürmə (Pan) və Zoom Hadisələri
+    imageViewport.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        isDragging = true;
+        dragStartX = e.clientX - panX;
+        dragStartY = e.clientY - panY;
+        imageViewport.style.cursor = 'grabbing';
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        panX = e.clientX - dragStartX;
+        panY = e.clientY - dragStartY;
+        applyTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (isDragging) {
+            isDragging = false;
+            imageViewport.style.cursor = 'grab';
+        }
+    });
+
+    // Mouse Wheel Zoom
+    imageViewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.15 : -0.15;
+        zoomImage(delta);
+    }, { passive: false });
+
+    // Qısa yol düymələri
+    window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+        if (tag === 'textarea' || tag === 'input' || tag === 'select') return;
+
+        if (e.key === 'Escape') {
+            const drawer = document.getElementById('tasksDrawer');
+            if (drawer && !drawer.classList.contains('collapsed')) {
+                toggleTasksDrawer(false);
+            }
+        }
+        if (e.key === '1') switchImageMode('actual');
+        if (e.key === '2') switchImageMode('question');
+        if (e.key === '3') switchImageMode('meyar');
+        if (e.key === 'ArrowRight') changeImage(1);
+        if (e.key === 'ArrowLeft') changeImage(-1);
+    });
+
+    // İmtahanı tamamlamaq və SQL bazasına göndərmək
+    async function finishExam() {
+        // Yoxlama: Bütün tapşırıqların həm balı, həm də rəyi daxil edilibmi?
+        for (let i = 0; i < totalPages; i++) {
+            const pageNum = i + 1;
+            const selectElem = document.getElementById(`score_${pageNum}`);
+            const textareaElem = document.getElementById(`comment_${pageNum}`);
+            const hasScore = selectElem && selectElem.value !== '';
+            const hasComment = textareaElem && textareaElem.value.trim().length > 0;
+            if (!hasScore || !hasComment) {
+                alert(`İmtahanı tamamlamaq üçün bütün ${totalPages} tapşırığın həm balı, həm də rəyi daxil edilməlidir!\nSual ${pageNum} tam doldurulmayıb.`);
+                goToPage(i);
+                return;
+            }
+        }
+
+        const payload = {
+            stage: currentStage,
+            part: currentPart,
+            totalPages: totalPages,
+            scores: {},
+            comments: {},
+            evaluations: []
+        };
+
+        for (let i = 0; i < totalPages; i++) {
+            const pageNum = i + 1;
+            const selectElem = document.getElementById(`score_${pageNum}`);
+            const textareaElem = document.getElementById(`comment_${pageNum}`);
+
+            const selectName = selectElem ? selectElem.name : `score_${pageNum}`;
+            const selectedOption = selectElem ? selectElem.value : '';
+
+            const textareaName = textareaElem ? textareaElem.name : `comment_${pageNum}`;
+            const textareaValue = textareaElem ? textareaElem.value : '';
+
+            payload.scores[selectName] = selectedOption;
+            payload.comments[textareaName] = textareaValue;
+
+            const t = taskList[i] || {};
+            payload.evaluations.push({
+                pageNumber: pageNum,
+                imagePath: t.path || imageList[i],
+                fileName: t.file || '',
+                aid: t.oldname || '',
+                exam: t.exam || '',
+                question: t.question || '',
+                selectedOption: selectedOption,
+                textareaValue: textareaValue,
+                initialScore: t.initialScore || '',
+                initialComment: t.initialComment || '',
+                encoderNote: t.encoderNote || '',
+                encoderResult: t.encoderResult || ''
+            });
+        }
+
+        if (!confirm('Bütün tapşırıqlar qiymətləndirildi. İmtahanı təsdiqləyib tamamlamaq istəyirsiniz?')) {
+            return;
+        }
+
+        const finishBtn = document.getElementById('finishBtn');
+        if (finishBtn) {
+            finishBtn.disabled = true;
+            finishBtn.textContent = 'Təsdiqlənir...';
+        }
+
+        try {
+            const response = await fetch('/api/finish-exam', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json' 
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.status === 401) {
+                alert('Sistemdə qalma müddətiniz bitib. Zəhmət olmasa yenidən daxil olun. Daxil etdiyiniz ballar və rəylər qorunub saxlanılıb.');
+                window.location.href = '/login';
+                return;
+            }
+
+            const data = await response.json();
+            if (data.success) {
+                // Təsdiqləndiyi üçün lokal qaralamanı təmizləyirik
+                try {
+                    localStorage.removeItem(draftStorageKey);
+                } catch (e) {}
+
+                alert(data.message || 'Qiymətləndirmə uğurla tamamlandı və təsdiq edildi!');
+                window.location.href = '/dashboard';
+            } else {
+                alert(data.message || 'Məlumatları göndərmək mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.');
+                if (finishBtn) {
+                    finishBtn.disabled = false;
+                    finishBtn.textContent = 'İmtahanı Tamamla';
+                }
+            }
+        } catch (err) {
+            console.error('Əlaqə zamanı xəta:', err);
+            alert('Əlaqə zamanı problem yarandı. Zəhmət olmasa internet bağlantınızı yoxlayıb yenidən cəhd edin.');
+            if (finishBtn) {
+                finishBtn.disabled = false;
+                finishBtn.textContent = 'İmtahanı Tamamla';
+            }
+        }
+    }
+
+    // ==================== QARALAMA (DRAFT) FUNKSİYALARI ====================
+
+    // İlkin bərpa funksiyası (Brauzer bağlansa belə dərhal bərpa olunur)
+    function restoreDraft() {
+        let draft = serverDraftData;
+        try {
+            const localStr = localStorage.getItem(draftStorageKey);
+            if (localStr) {
+                const localDraft = JSON.parse(localStr);
+                const localTime = localDraft.timestamp ? new Date(localDraft.timestamp).getTime() : 0;
+                // Əgər admin tərəfindən sıfırlanma baş veribsə və lokal qaralama ondan əvvələ aiddirsə:
+                if (serverLastResetTime && localTime < serverLastResetTime) {
+                    localStorage.removeItem(draftStorageKey);
+                } else {
+                    // Lokal qaralama etibarlıdır. Əgər serverdəki yoxdursa və ya lokal daha yenidirsə:
+                    if (!draft || (localDraft.timestamp && (!draft.timestamp || localDraft.timestamp >= draft.timestamp))) {
+                        draft = localDraft;
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('Draft bərpa xətası:', e);
+        }
+
+        if (!draft) return;
+
+        // Balların bərpası
+        if (draft.scores) {
+            Object.keys(draft.scores).forEach(key => {
+                const sel = document.getElementById(key);
+                if (sel && draft.scores[key] !== '') {
+                    sel.value = draft.scores[key];
+                    const pIdx = parseInt(key.replace('score_', ''), 10) - 1;
+                    if (!isNaN(pIdx)) onScoreChange(pIdx);
+                }
+            });
+        }
+
+        // Rəylərin bərpası
+        if (draft.comments) {
+            Object.keys(draft.comments).forEach(key => {
+                const txt = document.getElementById(key);
+                if (txt && draft.comments[key] !== undefined && draft.comments[key] !== '') {
+                    txt.value = draft.comments[key];
+                }
+            });
+        }
+
+        // Son saxlama tarixlərinin əks olunması
+        if (draft.timestamps) {
+            Object.keys(draft.timestamps).forEach(idx => {
+                const statusElem = document.getElementById(`saveStatus_${idx}`);
+                if (statusElem) {
+                    statusElem.textContent = `Yadda saxlanılıb: ${draft.timestamps[idx]}`;
+                    statusElem.style.color = '#15803d';
+                }
+            });
+        }
+        updateValidationAndButtons();
+    }
+
+    // Rəy dəyişdirildikdə status indikatoru və düymə aktivliyi
+    function onTaskInput(idx) {
+        const statusElem = document.getElementById(`saveStatus_${idx}`);
+        if (statusElem) {
+            statusElem.textContent = 'Dəyişdirilib (Yadda saxlanmayıb)';
+            statusElem.style.color = '#d97706';
+        }
+        updateValidationAndButtons();
+    }
+
+    // Fərdi tapşırığı yadda saxlamaq (Chrome bağlansa belə qalması üçün)
+    async function saveSingleTaskDraft(taskIndex) {
+        const pageNum = taskIndex + 1;
+        const scoreElem = document.getElementById(`score_${pageNum}`);
+        const commentElem = document.getElementById(`comment_${pageNum}`);
+        const hasScore = scoreElem && scoreElem.value !== '';
+        const hasComment = commentElem && commentElem.value.trim().length > 0;
+
+        if (!hasScore || !hasComment) {
+            alert('Bu tapşırığı yadda saxlamaq üçün həm bal seçilməli, həm də rəy daxil edilməlidir.');
+            return;
+        }
+
+        const btn = document.getElementById(`btnSaveTask_${taskIndex}`);
+        const icon = document.getElementById(`saveIcon_${taskIndex}`);
+        const text = document.getElementById(`saveText_${taskIndex}`);
+        const statusMsg = document.getElementById(`saveStatus_${taskIndex}`);
+
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        // Bütün cari ballar və rəyləri toplayırıq
+        let existingDraft = { scores: {}, comments: {}, timestamps: {} };
+        try {
+            const stored = localStorage.getItem(draftStorageKey);
+            if (stored) existingDraft = JSON.parse(stored);
+        } catch (e) {}
+
+        if (!existingDraft.scores) existingDraft.scores = {};
+        if (!existingDraft.comments) existingDraft.comments = {};
+        if (!existingDraft.timestamps) existingDraft.timestamps = {};
+
+        for (let i = 0; i < totalPages; i++) {
+            const p = i + 1;
+            const s = document.getElementById(`score_${p}`);
+            const t = document.getElementById(`comment_${p}`);
+            if (s && s.value !== '') existingDraft.scores[`score_${p}`] = s.value;
+            if (t && t.value !== '') existingDraft.comments[`comment_${p}`] = t.value;
+        }
+
+        existingDraft.timestamps[taskIndex] = timeStr;
+        existingDraft.timestamp = now.toISOString();
+        existingDraft.tasks = taskList; // Sualların ardıcıllığını saxlayırıq ki, çıxıb-girəndə suallar dəyişməsin
+
+        // 1. Dərhal brauzerin localStorage-nə yazırıq (Chrome qəfil bağlansa belə dərhal qalır)
+        try {
+            localStorage.setItem(draftStorageKey, JSON.stringify(existingDraft));
+        } catch (e) {
+            console.warn('localStorage-ə yazıla bilmədi:', e);
+        }
+
+        // 2. Vizual geribildirim göstəririk
+        if (btn) {
+            btn.classList.add('saved');
+            if (icon) icon.textContent = '✓';
+            if (text) text.textContent = 'Yadda saxlanıldı!';
+        }
+        if (statusMsg) {
+            statusMsg.textContent = `Yadda saxlanıldı: ${timeStr}`;
+            statusMsg.style.color = '#15803d';
+        }
+
+        // Tabdakı bal indikatorunu yeniləyirik
+        onScoreChange(taskIndex);
+
+        // 3. Serverə POST sorğusu ilə göndəririk (MySQL exam_drafts cədvəlinə)
+        try {
+            const res = await fetch('/api/save-draft', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    stage: currentStage,
+                    part: currentPart,
+                    draftData: existingDraft
+                })
+            });
+
+            if (res.status === 401) {
+                alert('Sistemdə qalma müddətiniz bitib. Narahat olmayın, daxil etdiyiniz ballar və rəylər qorunub saxlanılıb. Zəhmət olmasa yenidən sistemə daxil olun.');
+                if (statusMsg) {
+                    statusMsg.textContent = 'Məlumatlar qorunur (Yenidən daxil olun)';
+                    statusMsg.style.color = '#dc2626';
+                }
+                return;
+            }
+
+            const result = await res.json();
+            if (result && result.wasReset) {
+                alert(result.message || 'İmtahan administrator tərəfindən sıfırlanıb. Səhifə yenilənir...');
+                try {
+                    localStorage.removeItem(draftStorageKey);
+                    for (let i = localStorage.length - 1; i >= 0; i--) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith(`dim_exam_draft_${userFin}`)) {
+                            localStorage.removeItem(k);
+                        }
+                    }
+                } catch (e) {}
+                window.location.reload();
+                return;
+            }
+        } catch (err) {
+            console.warn('Serverə qaralama göndərilə bilmədi (offline):', err);
+        }
+
+        // 2.2 saniyə sonra düymə əvvəlki halına qayıdır
+        setTimeout(() => {
+            if (btn) {
+                btn.classList.remove('saved');
+                if (icon) icon.textContent = '💾';
+                if (text) text.textContent = (taskIndex === totalPages - 1 ? 'Bu tapşırığı yadda saxla' : 'Yadda saxla və irəli →');
+            }
+        }, 2200);
+    }
+
+    // "Yadda saxla və irəli" düyməsi: cari tapşırığın qaralamasını yadda saxlayır və növbəti tapşırığa keçir
+    async function saveAndNextTask(taskIndex) {
+        const pageNum = taskIndex + 1;
+        const scoreElem = document.getElementById(`score_${pageNum}`);
+        const commentElem = document.getElementById(`comment_${pageNum}`);
+        const hasScore = scoreElem && scoreElem.value !== '';
+        const hasComment = commentElem && commentElem.value.trim().length > 0;
+
+        if (!hasScore || !hasComment) {
+            alert('Bu tapşırığı yadda saxlamaq üçün həm bal seçilməli, həm də rəy daxil edilməlidir.');
+            return;
+        }
+
+        const btn = document.getElementById(`btnSaveTask_${taskIndex}`);
+        if (btn) btn.disabled = true;
+
+        try {
+            await saveSingleTaskDraft(taskIndex);
+        } finally {
+            updateValidationAndButtons();
+        }
+
+        // Əgər sonuncu tapşırıq deyilsə, dərhal növbəti tapşırığa keçirik
+        if (taskIndex < totalPages - 1) {
+            goToPage(taskIndex + 1);
+        }
+    }
+
+    // ==================== SAĞ MATRİS DRAWER FUNKSİYALARI ====================
+    function updateTasksProgress() {
+        const scoredBtns = document.querySelectorAll('.tab-circle-btn.scored');
+        const scoredCount = scoredBtns ? scoredBtns.length : 0;
+        const pct = totalPages > 0 ? Math.round((scoredCount / totalPages) * 100) : 0;
+
+        const progressFill = document.getElementById('drawerProgressFill');
+        if (progressFill) progressFill.style.width = `${pct}%`;
+
+        const progressText = document.getElementById('drawerProgressText');
+        if (progressText) progressText.textContent = `${scoredCount} / ${totalPages} tamamlanıb (${pct}%)`;
+
+        const miniCount = document.getElementById('drawerMiniCount');
+        if (miniCount) miniCount.textContent = `${scoredCount}/${totalPages}`;
+
+        const headerCount = document.getElementById('headerMatrixCount');
+        if (headerCount) headerCount.textContent = `${scoredCount}/${totalPages}`;
+    }
+
+    function toggleTasksDrawer(forceState) {
+        const drawer = document.getElementById('tasksDrawer');
+        if (!drawer) return;
+
+        let shouldCollapse;
+        if (typeof forceState === 'boolean') {
+            shouldCollapse = !forceState;
+        } else {
+            shouldCollapse = !drawer.classList.contains('collapsed');
+        }
+
+        drawer.classList.toggle('collapsed', shouldCollapse);
+        try {
+            localStorage.setItem('dim_tasks_drawer_collapsed', shouldCollapse ? 'true' : 'false');
+        } catch (e) {}
+
+        const headerBtn = document.getElementById('headerToggleBtn');
+        if (headerBtn) {
+            headerBtn.classList.toggle('active', !shouldCollapse);
+        }
+    }
+
+    function initTasksDrawer() {
+        let isCollapsed = false;
+        try {
+            const saved = localStorage.getItem('dim_tasks_drawer_collapsed');
+            if (saved !== null) {
+                isCollapsed = (saved === 'true');
+            } else {
+                // Geniş ekranda default açıq, dar ekranda (<1200px) default bağlı
+                isCollapsed = (window.innerWidth < 1200);
+            }
+        } catch (e) {
+            isCollapsed = (window.innerWidth < 1200);
+        }
+
+        const drawer = document.getElementById('tasksDrawer');
+        if (drawer) {
+            drawer.classList.toggle('collapsed', isCollapsed);
+        }
+        const headerBtn = document.getElementById('headerToggleBtn');
+        if (headerBtn) {
+            headerBtn.classList.toggle('active', !isCollapsed);
+        }
+        updateTasksProgress();
+    }
+
+    // İlkin yükləmə və qaralamanın bərpası
+    updateImageDisplay();
+    applyTransform();
+    restoreDraft();
+    initTasksDrawer();
+    updateValidationAndButtons();
+</script>
+
+</body>
+</html>

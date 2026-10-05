@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marker Portalı | İmtahan İdarəetmə Paneli</title>
+    <style>
+        :root {
+            --primary: #1e40af;
+            --primary-hover: #1d4ed8;
+            --primary-light: #eff6ff;
+            --success: #15803d;
+            --success-bg: #dcfce7;
+            --warning: #b45309;
+            --warning-bg: #fef3c7;
+            --slate-50: #f8fafc;
+            --slate-100: #f1f5f9;
+            --slate-200: #e2e8f0;
+            --slate-300: #cbd5e1;
+            --slate-600: #475569;
+            --slate-700: #334155;
+            --slate-800: #1e293b;
+            --slate-900: #0f172a;
+            --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+            --card-hover-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f1f5f9;
+            color: var(--slate-800);
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Naviqasiya Paneli */
+        .navbar {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            color: #ffffff;
+            padding: 14px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        .brand-section {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-logo {
+            background: rgba(255, 255, 255, 0.12);
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .brand-titles h1 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+
+        .brand-titles p {
+            font-size: 12px;
+            color: #94a3b8;
+            font-weight: 400;
+        }
+
+        .user-nav {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .user-profile-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 6px 14px;
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            background: #2563eb;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .user-info-text {
+            text-align: right;
+        }
+
+        .user-name {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .user-fin {
+            font-size: 11px;
+            color: #cbd5e1;
+            font-family: monospace;
+        }
+
+        .logout-btn {
+            background: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .logout-btn:hover {
+            background: rgba(239, 68, 68, 0.3);
+            color: #ffffff;
+        }
+
+        /* Əsas Konteyner */
+        .container {
+            max-width: 1200px;
+            margin: 28px auto;
+            padding: 0 20px;
+            width: 100%;
+            flex: 1;
+        }
+
+        /* İmtahan Strukturu Elanı / Hero Kartı */
+        .structure-alert-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid #e2e8f0;
+            border-left: 5px solid var(--primary);
+            border-radius: 12px;
+            padding: 22px 26px;
+            margin-bottom: 26px;
+            box-shadow: var(--card-shadow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .alert-left {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .alert-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--primary-light);
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .structure-alert-card h2 {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--slate-900);
+            margin-bottom: 6px;
+        }
+
+        .structure-alert-card p {
+            color: var(--slate-600);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        /* İrəliləyiş Kartı */
+        .progress-box {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px 20px;
+            min-width: 250px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--slate-700);
+        }
+
+        .progress-bar-bg {
+            background: #e2e8f0;
+            height: 10px;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-bottom: 6px;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #2563eb, #16a34a);
+            border-radius: 5px;
+            transition: width 0.4s ease;
+        }
+
+        .progress-caption {
+            font-size: 12px;
+            color: #64748b;
+            text-align: right;
+        }
+
+        /* Mərhələ Kartları Şəbəkəsi */
+        .stages-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 640px) {
+            .stages-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .stage-card {
+            background: #ffffff;
+            border-radius: 14px;
+            border: 1px solid var(--slate-200);
+            box-shadow: var(--card-shadow);
+            overflow: hidden;
+            transition: box-shadow 0.2s, transform 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stage-card:hover {
+            box-shadow: var(--card-hover-shadow);
+        }
+
+        .stage-header {
+            padding: 18px 24px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--slate-200);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stage-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .stage-number-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #1e3a8a;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .stage-header h3 {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--slate-900);
+        }
+
+        .stage-header span {
+            font-size: 12px;
+            color: var(--slate-600);
+        }
+
+        .stage-body {
+            padding: 22px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            flex: 1;
+        }
+
+        /* Hissə Kartı */
+        .part-item {
+            border: 1px solid var(--slate-200);
+            border-radius: 10px;
+            padding: 16px 18px;
+            background: #ffffff;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .part-item.completed {
+            border-color: #bbf7d0;
+            background: #f0fdf4;
+        }
+
+        .part-item.active {
+            border-color: #bfdbfe;
+            background: #eff6ff;
+            box-shadow: 0 0 0 1px #3b82f6;
+        }
+
+        .part-item.locked {
+            background: #f8fafc;
+            opacity: 0.8;
+        }
+
+        .part-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+            gap: 10px;
+        }
+
+        .part-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--slate-800);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .task-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: #e2e8f0;
+            color: var(--slate-700);
+        }
+
+        .part-desc {
+            font-size: 13px;
+            color: var(--slate-600);
+            margin-bottom: 14px;
+            line-height: 1.5;
+        }
+
+        .part-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 10px;
+            border-top: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        /* Status nişanları */
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+
+        .status-pill.success {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .status-pill.pending {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .status-pill.locked {
+            background: #e2e8f0;
+            color: #64748b;
+        }
+
+        .status-pill.soon {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        /* Düymələr */
+        .btn-join {
+            background-color: #2563eb;
+            color: #ffffff;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);
+        }
+
+        .btn-join:hover {
+            background-color: #1d4ed8;
+            box-shadow: 0 4px 8px rgba(37, 99, 235, 0.35);
+        }
+
+        .btn-join.btn-part2 {
+            background-color: #7c3aed;
+            box-shadow: 0 2px 4px rgba(124, 58, 237, 0.25);
+        }
+
+        .btn-join.btn-part2:hover {
+            background-color: #6d28d9;
+            box-shadow: 0 4px 8px rgba(124, 58, 237, 0.35);
+        }
+
+        .btn-disabled {
+            background: #cbd5e1;
+            color: #64748b;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: not-allowed;
+        }
+
+        /* Modal Pəncərə (Qoşularkən İmtahan Qaydaları Göstərilir) */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            border-radius: 16px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            animation: modalFadeIn 0.25s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .modal-header {
+            background: #0f172a;
+            color: #ffffff;
+            padding: 18px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            font-size: 17px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-close-btn {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 24px;
+            cursor: pointer;
+            line-height: 1;
+        }
+
+        .modal-close-btn:hover {
+            color: #ffffff;
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .modal-info-banner {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 20px;
+            font-size: 13.5px;
+            color: #1e3a8a;
+            line-height: 1.5;
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+        }
+
+        .modal-target-details {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 13.5px;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .detail-val {
+            color: #0f172a;
+            font-weight: 700;
+        }
+
+        .modal-instruction-list {
+            font-size: 13px;
+            color: #475569;
+            padding-left: 20px;
+            margin-bottom: 22px;
+            line-height: 1.6;
+        }
+
+        .modal-instruction-list li {
+            margin-bottom: 6px;
+        }
+
+        .modal-footer {
+            padding: 16px 24px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .btn-secondary {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+        }
+
+        .btn-secondary:hover {
+            background: #f1f5f9;
+        }
+
+        .btn-confirm {
+            background: #16a34a;
+            color: #ffffff;
+            border: none;
+            padding: 9px 22px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(22, 163, 74, 0.3);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-confirm:hover {
+            background: #15803d;
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #94a3b8;
+            font-size: 12px;
+            border-top: 1px solid #e2e8f0;
+            background: #ffffff;
+            margin-top: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Naviqasiya Paneli -->
+    <nav class="navbar">
+        <div class="brand-section">
+            <div class="brand-logo">🎓</div>
+            <div class="brand-titles">
+                <h1>Dövlət İmtahan Mərkəzi</h1>
+                <p>Marker Qiymətləndirmə və Sertifikasiya Portalı</p>
+            </div>
+        </div>
+
+        <div class="user-nav">
+            <div class="user-profile-badge">
+                <div class="user-avatar"><%= SAA ? SAA.charAt(0).toUpperCase() : 'M' %></div>
+                <div class="user-info-text">
+                    <div class="user-name"><%= SAA %></div>
+                    <div class="user-fin">FİN: <%= FIN %> | Fənn: <%= SUBJ %></div>
+                </div>
+            </div>
+            <a href="/logout" class="logout-btn" title="Hesabdan çıxış">Çıxış</a>
+        </div>
+    </nav>
+
+    <!-- Əsas Məzmun -->
+    <div class="container">
+
+        <!-- İmtahan Strukturu Elanı və İrəliləyiş Göstəricisi -->
+        <div class="structure-alert-card">
+            <div class="alert-left">
+                <div class="alert-badge">
+                    <span>ℹ️ Rəsmi İmtahan Strukturu</span>
+                </div>
+                <h2>İmtahan 2 Mərhələdə Təşkil Edilir</h2>
+                <p>
+                    Hər mərhələ iki hissədən ibarətdir. Qiymətləndirmə nəticələri, ballar və rəyləriniz sistemdə etibarlı şəkildə qeydə alınır. Hissələri tamamladıqca növbəti mərhələlər avtomatik aktivləşir.
+                </p>
+            </div>
+
+            <div class="progress-box">
+                <div class="progress-header">
+                    <span>Ümumi İrəliləyiş</span>
+                    <span><%= percent %>%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" style="width: <%= percent %>%;"></div>
+                </div>
+                <div class="progress-caption">
+                    <%= (progress.s1p1_completed ? 1 : 0) + (progress.s1p2_completed ? 1 : 0) + (progress.s2p1_completed ? 1 : 0) + (progress.s2p2_completed ? 1 : 0) %> / 4 Hissə tamamlanıb
+                </div>
+            </div>
+        </div>
+
+        <!-- Mərhələlər Şəbəkəsi -->
+        <div class="stages-grid">
+
+            <!-- 1-ci MƏRHƏLƏ KARTI -->
+            <div class="stage-card">
+                <div class="stage-header">
+                    <div class="stage-title-wrap">
+                        <div class="stage-number-icon">1</div>
+                        <div>
+                            <h3>1-ci Mərhələ</h3>
+                            <span>Əsas Qiymətləndirmə və Etalon ilə Müqayisə</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stage-body">
+                    <!-- 1-ci Hissə -->
+                    <div class="part-item <%= progress.s1p1_completed ? 'completed' : 'active' %>">
+                        <div class="part-top">
+                            <div class="part-name">
+                                <span>1-ci Hissə: İlkin Qiymətləndirmə</span>
+                            </div>
+                            <span class="task-badge">5 yazı işi (Təsadüfi)</span>
+                        </div>
+                        <p class="part-desc">
+                            Sistem tərəfindən təsadüfi olaraq 5 yazı işi seçilir. Hər yazı işi üçün meyarlara uyğun bal və əsaslandırıcı rəy daxil edilir. Nəticələr sistemdə qeydə alınır.
+                        </p>
+                        <div class="part-bottom">
+                            <% if (progress.s1p1_completed) { %>
+                                <span class="status-pill success">✓ Tamamlandı (<%= progress.s1p1_date %>)</span>
+                                <span style="font-size: 12px; color: #15803d; font-weight: 600;">Qeydə alındı</span>
+                            <% } else { %>
+                                <span class="status-pill pending">● İştirak üçün hazırdır</span>
+                                <button type="button" class="btn-join" onclick="openExamModal(1, 1, 5, 'Təsadüfi seçilmiş 5 yazı işi', 'İlkin Qiymətləndirmə')">
+                                    Qoşul →
+                                </button>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <!-- 2-ci Hissə -->
+                    <div class="part-item <%= progress.s1p2_completed ? 'completed' : (progress.s1p2_unlocked ? 'active' : 'locked') %>">
+                        <div class="part-top">
+                            <div class="part-name">
+                                <span>2-ci Hissə: Etalon Qeydləri ilə Müqayisə</span>
+                            </div>
+                            <span class="task-badge">Həmin 5 yazı işi (Eyni sıra ilə)</span>
+                        </div>
+                        <p class="part-desc">
+                            1-ci hissədə qiymətləndirdiyiniz həmin 5 yazı işi eyni ardıcıllıqla təqdim olunur. Əvvəlki balınız və rəyiniz göstərilir, həmçinin müqayisə üçün etalon qiymətləndirmə və nümunə rəy təqdim edilir.
+                        </p>
+                        <div class="part-bottom">
+                            <% if (progress.s1p2_completed) { %>
+                                <span class="status-pill success">✓ Tamamlandı (<%= progress.s1p2_date %>)</span>
+                                <span style="font-size: 12px; color: #15803d; font-weight: 600;">Qeydə alındı</span>
+                            <% } else if (progress.s1p2_unlocked) { %>
+                                <span class="status-pill pending">● İştirak üçün hazırdır</span>
+                                <button type="button" class="btn-join btn-part2" onclick="openExamModal(1, 2, 5, '1-ci hissədəki 5 yazı işi (eyni ardıcıllıqla)', 'Etalon Qeydləri ilə Müqayisə')">
+                                    Qoşul →
+                                </button>
+                            <% } else { %>
+                                <span class="status-pill locked">🔒 1-ci hissə tamamlandıqdan sonra açılacaq</span>
+                                <button type="button" class="btn-disabled" disabled>Kilidli</button>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2-ci MƏRHƏLƏ KARTI -->
+            <div class="stage-card">
+                <div class="stage-header">
+                    <div class="stage-title-wrap">
+                        <div class="stage-number-icon" style="background: #0d9488;">2</div>
+                        <div>
+                            <h3>2-ci Mərhələ</h3>
+                            <span>Genişləndirilmiş Yoxlama Mərhələsi</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stage-body">
+                    <!-- 1-ci Hissə -->
+                    <div class="part-item <%= progress.s2p1_completed ? 'completed' : (progress.s2p1_unlocked ? 'active' : 'locked') %>">
+                        <div class="part-top">
+                            <div class="part-name">
+                                <span>1-ci Hissə: Kütləvi Yoxlama</span>
+                            </div>
+                            <span class="task-badge">25 yazı işi (Təsadüfi)</span>
+                        </div>
+                        <p class="part-desc">
+                            Sistem tərəfindən təsadüfi olaraq 25 yazı işi seçilir. Hər yazı işi üçün müstəqil bal və ətraflı rəy daxil edilir. Bütün qiymətləndirmələr sistemdə qeydə alınır.
+                        </p>
+                        <div class="part-bottom">
+                            <% if (progress.s2p1_completed) { %>
+                                <span class="status-pill success">✓ Tamamlandı (<%= progress.s2p1_date %>)</span>
+                                <span style="font-size: 12px; color: #15803d; font-weight: 600;">Qeydə alındı</span>
+                            <% } else if (progress.s2p1_unlocked) { %>
+                                <span class="status-pill pending">● İştirak üçün hazırdır</span>
+                                <button type="button" class="btn-join" onclick="openExamModal(2, 1, 25, 'Təsadüfi seçilmiş 25 yazı işi', 'Kütləvi Qiymətləndirmə')">
+                                    Qoşul →
+                                </button>
+                            <% } else { %>
+                                <span class="status-pill locked">🔒 1-ci mərhələ tamamlandıqdan sonra açılacaq</span>
+                                <button type="button" class="btn-disabled" disabled>Kilidli</button>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <!-- 2-ci Hissə -->
+                    <div class="part-item <%= progress.s2p2_completed ? 'completed' : (progress.s2p2_unlocked ? 'active' : 'locked') %>">
+                        <div class="part-top">
+                            <div class="part-name">
+                                <span>2-ci Hissə: Qiymətləndirmənin Təkrar Nəzərdən Keçirilməsi</span>
+                            </div>
+                            <span class="task-badge">Həmin 25 yazı işi (Eyni sıra ilə)</span>
+                        </div>
+                        <p class="part-desc">
+                            1-ci hissədə qiymətləndirdiyiniz 25 tapşırıq təkrar təqdim olunur. Əvvəl verdiyiniz bal və rəy göstərilir. Siz verdiyiniz balı və rəyi dəyişə və ya təsdiq edə bilərsiniz.
+                        </p>
+                        <div class="part-bottom">
+                            <% if (progress.s2p2_completed) { %>
+                                <span class="status-pill success">✓ Tamamlandı (<%= progress.s2p2_date %>)</span>
+                                <span style="font-size: 12px; color: #15803d; font-weight: 600;">Qeydə alındı</span>
+                            <% } else if (progress.s2p2_unlocked) { %>
+                                <span class="status-pill pending">● İştirak üçün hazırdır</span>
+                                <button type="button" class="btn-join btn-part2" onclick="openExamModal(2, 2, 25, '1-ci hissədəki 25 yazı işi (eyni ardıcıllıqla)', 'Qiymətləndirmənin Təkrar Nəzərdən Keçirilməsi')">
+                                    Qoşul →
+                                </button>
+                            <% } else { %>
+                                <span class="status-pill locked">🔒 2-ci mərhələnin 1-ci hissəsi tamamlandıqdan sonra açılacaq</span>
+                                <button type="button" class="btn-disabled" disabled>Kilidli</button>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Qoşulma Modal Pəncərəsi -->
+    <div class="modal-overlay" id="examModalOverlay" onclick="if(event.target === this) closeExamModal();">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><span>📝</span> <span id="modalHeaderTitle">İmtahana Qoşulma</span></h3>
+                <button type="button" class="modal-close-btn" onclick="closeExamModal()">×</button>
+            </div>
+
+            <div class="modal-body">
+                <!-- Struktur Elan Bloku -->
+                <div class="modal-info-banner">
+                    <span style="font-size: 18px;">📋</span>
+                    <div>
+                        <strong>İmtahan strukturu haqqında məlumat:</strong>
+                        <p style="margin-top: 4px; font-size: 13px;">
+                            İmtahan <strong>2 mərhələdə</strong> təşkil edilir və <strong>hər mərhələ iki hissədən</strong> ibarətdir. Sizin verdiyiniz ballar və yazdığınız rəylər sistemdə etibarlı şəkildə qorunur.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Seçilmiş Sessiya Detalları -->
+                <div class="modal-target-details">
+                    <div class="detail-row">
+                        <span class="detail-label">Seçilmiş Mərhələ:</span>
+                        <span class="detail-val" id="modalStageText">1-ci Mərhələ</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Hissə:</span>
+                        <span class="detail-val" id="modalPartText">1-ci Hissə</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Tapşırıq Mənbəyi:</span>
+                        <span class="detail-val" id="modalTaskSourceText">Təsadüfi seçilmiş</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Tapşırıq Sayı:</span>
+                        <span class="detail-val" id="modalTaskCountText">5 yazı işi</span>
+                    </div>
+                </div>
+
+                <!-- Xüsusi Təlimat Mətni -->
+                <ul class="modal-instruction-list" id="modalSpecialInstruction">
+                    <!-- Dinamik doldurulur -->
+                </ul>
+            </div>
+
+            <!-- Modal Form / Action -->
+            <form id="startExamForm" action="/api/start-exam" method="POST">
+                <input type="hidden" name="stage" id="inputStage" value="1">
+                <input type="hidden" name="part" id="inputPart" value="1">
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" onclick="closeExamModal()">İmtina / Bağla</button>
+                    <button type="submit" class="btn-confirm">İmtahana Başla →</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        © 2026 Dövlət İmtahan Mərkəzi (DİM) | Marker Qiymətləndirmə Sistemi. Bütün hüquqlar qorunur.
+    </footer>
+
+    <script>
+        function openExamModal(stage, part, count, sourceDesc, partName) {
+            document.getElementById('inputStage').value = stage;
+            document.getElementById('inputPart').value = part;
+
+            document.getElementById('modalStageText').textContent = `${stage}-ci Mərhələ`;
+            document.getElementById('modalPartText').textContent = `${part}-ci Hissə (${partName})`;
+            document.getElementById('modalTaskSourceText').textContent = sourceDesc;
+            document.getElementById('modalTaskCountText').textContent = `${count} yazı işi`;
+
+            const instructionList = document.getElementById('modalSpecialInstruction');
+            instructionList.innerHTML = '';
+
+            if (stage === 1 && part === 1) {
+                instructionList.innerHTML = `
+                    <li>Sistem tərəfindən təsadüfi olaraq <strong>5 yazı işi</strong> təqdim ediləcək.</li>
+                    <li>Hər yazı işi üçün meyarlara uyğun <strong>bal</strong> və əsaslandırıcı <strong>rəy</strong> qeyd etməlisiniz.</li>
+                    <li>Qiymətləndirməni tamamladıqdan sonra nəticələriniz qeydə alınacaq və 2-ci hissə aktivləşəcək.</li>
+                `;
+            } else if (stage === 1 && part === 2) {
+                instructionList.innerHTML = `
+                    <li>1-ci hissədə qarşınıza çıxan <strong>həmin 5 yazı işi eyni ardıcıllıqla</strong> təqdim ediləcək.</li>
+                    <li>Siz 1-ci hissədə yazdığınız öz <strong>balınızı və rəyinizi görəcək, dəqiqləşdirə biləcəksiniz</strong>.</li>
+                    <li>Rəyin yanında müqayisə üçün müvafiq tapşırığın <strong>etalon balı və nümunə rəyi</strong> əks etdiriləcək.</li>
+                    <li>Təsdiq etdikdə yekun qiymətləndirmələriniz sistemdə qeydə alınacaq.</li>
+                `;
+            } else if (stage === 2 && part === 1) {
+                instructionList.innerHTML = `
+                    <li>Sistem tərəfindən təsadüfi olaraq <strong>25 yazı işi</strong> seçiləcək.</li>
+                    <li>Bütün 25 tapşırıq üçün müstəqil bal və rəy daxil edilir.</li>
+                    <li>Qiymətləndirmə tamamlandıqda nəticələr sistemdə qeydə alınır və 2-ci hissə aktivləşir.</li>
+                `;
+            } else if (stage === 2 && part === 2) {
+                instructionList.innerHTML = `
+                    <li>2-ci mərhələnin 1-ci hissəsində qiymətləndirdiyiniz <strong>həmin 25 tapşırıq eyni ardıcıllıqla</strong> təqdim olunacaq.</li>
+                    <li>Siz əvvəl verdiyiniz <strong>balı və yazdığınız rəyi</strong> ekranda görəcəksiniz.</li>
+                    <li>Burada nümunə rəylər olmayacaq, sadəcə verdiyiniz balı və rəyi dəyişə və ya təsdiq edə bilərsiniz.</li>
+                    <li>Tamamladıqda bütün qiymətləndirmələr uğurla yekunlaşacaq.</li>
+                `;
+            }
+
+            document.getElementById('examModalOverlay').style.display = 'flex';
+        }
+
+        function closeExamModal() {
+            document.getElementById('examModalOverlay').style.display = 'none';
+        }
+    </script>
+</body>
+</html>

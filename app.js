@@ -1,0 +1,1751 @@
+const express = require('express');
+const session = require('express-session');
+const fs = require('fs/promises');
+const fsSync = require('fs');
+const path = require('path');
+const mysql = require('mysql2/promise');
+const xlsx = require('xlsx');
+
+const app = express();
+
+app.use('/public', express.static(path.join(__dirname, 'public')));
+
+const SUBJS = {
+    9: 'Coğrafiya'
+};
+
+app.set('view engine', 'ejs');
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use(express.json({ limit: '50mb' }));
+
+app.use(session({
+    secret: 'Dim@1567',
+    resave: true,
+    saveUninitialized: false,
+    rolling: true,
+    cookie: {
+        maxAge: 1000 * 60 * 60 * 24 * 7, // 7 gün
+        httpOnly: true,
+        sameSite: 'lax'
+    }
+}));
+
+const db = mysql.createPool({
+    host: 'localhost',
+    user: 'root',
+    password: 'Windows8Home',
+    database: 'marker_trial',
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0
+});
+
+// Verilənlər bazası cədvəllərinin avtomatik yoxlanması və yaradılması
+async function initDatabase() {
+    try {
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS exam_sessions (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                marker_fin VARCHAR(20) NOT NULL,
+                marker_saa VARCHAR(100) NOT NULL,
+                stage INT NOT NULL,
+                part INT NOT NULL,
+                assigned_tasks JSON NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'completed',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_marker (marker_fin, stage, part)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS exam_evaluations (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                session_id INT,
+                marker_fin VARCHAR(20) NOT NULL,
+                marker_saa VARCHAR(100) NOT NULL,
+                stage INT NOT NULL,
+                part INT NOT NULL,
+                task_order INT NOT NULL,
+                aid VARCHAR(50),
+                file_name VARCHAR(100) NOT NULL,
+                exam VARCHAR(20),
+                question VARCHAR(20),
+                score VARCHAR(10),
+                comment TEXT,
+                initial_comment TEXT,
+                encoder_note TEXT,
+                encoder_result VARCHAR(10),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_eval_marker (marker_fin, stage, part)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS exam_drafts (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                marker_fin VARCHAR(20) NOT NULL,
+                stage INT NOT NULL,
+                part INT NOT NULL,
+                draft_data JSON NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_marker_stage_part (marker_fin, stage, part)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS exam_resets (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                marker_fin VARCHAR(20) NOT NULL,
+                reset_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_reset_marker (marker_fin)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+        console.log('MySQL cədvəlləri hazırdır.');
+    } catch (err) {
+        console.error('Verilənlər bazası inisializasiya xətası:', err);
+    }
+}
+initDatabase();
+
+// encoder.xlsx faylından etalon qeydlərinin oxunması
+let encoderNotesCache = null;
+function getEncoderNotes() {
+    if (encoderNotesCache) return encoderNotesCache;
+    const notes = {};
+    const excelPath = path.join(__dirname, 'encoder.xlsx');
+    if (fsSync.existsSync(excelPath)) {
+        try {
+            const wb = xlsx.readFile(excelPath);
+            for (const sheetName of wb.SheetNames) {
+                if (sheetName === 'Sheet1') continue;
+                const sheet = wb.Sheets[sheetName];
+                const rows = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+                for (let i = 1; i < rows.length; i++) {
+                    const row = rows[i];
+                    if (!row || row[0] === undefined || row[0] === null) continue;
+                    const aid = String(row[0]).trim();
+                    notes[aid] = {
+                        sheet: sheetName,
+                        aid: aid,
+                        pupilcode: row[1],
+                        subj: row[2],
+                        esasSual: row[3],
+                        result: (row[4] !== undefined && row[4] !== null) ? String(row[4]) : '',
+                        note: (row[5] !== undefined && row[5] !== null) ? String(row[5]).trim() : ''
+                    };
+                }
+            }
+            console.log(`encoder.xlsx-dən ${Object.keys(notes).length} etalon qeyd yükləndi.`);
+        } catch (e) {
+            console.error('encoder.xlsx oxunarkən xəta:', e);
+        }
+    }
+    encoderNotesCache = notes;
+    return notes;
+}
+getEncoderNotes();
+
+// Diskdə mövcud olan bütün faktiki şəkil fayllarını (AID üzrə) xəritələndirən funksiya
+function getExistingImageFilesMap() {
+    const map = new Map();
+    const baseDir = path.join(__dirname, 'public', 'image_data');
+    if (!fsSync.existsSync(baseDir)) return map;
+
+    function scanDir(dir, stage) {
+        if (!fsSync.existsSync(dir)) return;
+        const entries = fsSync.readdirSync(dir, { withFileTypes: true });
+        for (const entry of entries) {
+            const fullPath = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                scanDir(fullPath, stage);
+            } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.jpg')) {
+                const basename = path.parse(entry.name).name;
+                const parts = basename.split('_');
+                const aid = parts[0];
+                if (aid) {
+                    if (!map.has(aid)) {
+                        map.set(aid, []);
+                    }
+                    map.get(aid).push({
+                        aid: aid,
+                        fileName: entry.name,
+                        fullPath: fullPath,
+                        stage: stage
+                    });
+                }
+            }
+        }
+    }
+
+    scanDir(path.join(baseDir, '1'), 1);
+    scanDir(path.join(baseDir, '2'), 2);
+
+    return map;
+}
+
+// Massivdən təsadüfi element seçimi
+function getRandomSample(array, size) {
+    const shuffled = [...array];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled.slice(0, Math.min(size, shuffled.length));
+}
+
+// Sual və meyar fayllarının uyğunlaşdırılması
+function getMatchingFile(folder, qIndex, question) {
+    if (!fsSync.existsSync(folder)) return null;
+    const files = fsSync.readdirSync(folder).filter(f => !fsSync.statSync(path.join(folder, f)).isDirectory());
+    // 1. Birbaşa sual nömrəsi ilə (məs. 58.jpg)
+    let match = files.find(f => f.includes(String(question)));
+    if (match) return match;
+    // 2. _[qIndex].jpg və ya [qIndex].jpg
+    match = files.find(f => {
+        const name = path.parse(f).name;
+        return name === String(qIndex) || name.endsWith('_' + qIndex);
+    });
+    if (match) return match;
+    // 3. Sıralama üzrə
+    files.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return files[qIndex - 1] || files[0] || null;
+}
+
+// Fayl adından tapşırıq strukturunu yaratmaq
+function buildTaskFromFilename(file, urlPrefix, user) {
+    const basename = path.parse(file).name;
+    const parts = basename.split('_');
+    const oldname = parts[0];
+    const exam = parts[1] || '214';
+    const question = parts[2] || '58';
+    const qIndex = (question === '58') ? 1 : (question === '59') ? 2 : (question === '60') ? 3 : (parseInt(question, 10) || 1);
+
+    const meyarFolder = path.join(__dirname, 'public', 'image_meyar', String(user.SUBJ || '9'), String(exam));
+    const qFolder = path.join(__dirname, 'public', 'image_question', String(user.SUBJ || '9'), String(exam));
+
+    const meyarFile = getMatchingFile(meyarFolder, qIndex, question);
+    const qFile = getMatchingFile(qFolder, qIndex, question);
+
+    const meyarImage = meyarFile ? `/public/image_meyar/${user.SUBJ || '9'}/${exam}/${encodeURIComponent(meyarFile)}` : '/public/image_meyar/1.jpg';
+    const questionImage = qFile ? `/public/image_question/${user.SUBJ || '9'}/${exam}/${encodeURIComponent(qFile)}` : '/public/image_question/sual_Страница_1.jpg';
+
+    return {
+        path: `${urlPrefix}/${file}`,
+        file: file,
+        oldname: oldname,
+        exam: exam,
+        question: question,
+        qIndex: qIndex,
+        meyarImage: meyarImage,
+        questionImage: questionImage
+    };
+}
+
+// Tapşırıq şəkillərini (yazı işi, sual mətni, meyar) diskdəki real fayllara əsasən dəqiq təyin etmək
+function resolveTaskImages(fileName, stage, subj = 9) {
+    if (!fileName) {
+        return { actualImagePath: '', fileExistsOnDisk: false, meyarImage: '', questionImage: '', exam: '214', question: '58', oldname: '' };
+    }
+
+    const basename = path.parse(fileName).name;
+    const parts = basename.split('_');
+    const oldname = parts[0] || fileName;
+    const exam = parts[1] || '214';
+    const question = parts[2] || '58';
+    const qIndex = (question === '58') ? 1 : (question === '59') ? 2 : (question === '60') ? 3 : (parseInt(question, 10) || 1);
+
+    const st = stage ? String(stage) : '1';
+    const subjStr = String(subj || '9');
+
+    // 1. Yazı işi şəklinin diskdə faktiki mövcudluğunu yoxlayırıq
+    const candidates = [
+        { disk: path.join(__dirname, 'public', 'image_data', st, subjStr, fileName), url: `/public/image_data/${st}/${subjStr}/${encodeURIComponent(fileName)}` },
+        { disk: path.join(__dirname, 'public', 'image_data', st, fileName), url: `/public/image_data/${st}/${encodeURIComponent(fileName)}` },
+        { disk: path.join(__dirname, 'public', 'image_data', st === '1' ? '2' : '1', subjStr, fileName), url: `/public/image_data/${st === '1' ? '2' : '1'}/${subjStr}/${encodeURIComponent(fileName)}` },
+        { disk: path.join(__dirname, 'public', 'image_data', st === '1' ? '2' : '1', fileName), url: `/public/image_data/${st === '1' ? '2' : '1'}/${encodeURIComponent(fileName)}` }
+    ];
+
+    let actualImagePath = '';
+    let fileExistsOnDisk = false;
+    for (const cand of candidates) {
+        if (fsSync.existsSync(cand.disk)) {
+            actualImagePath = cand.url;
+            fileExistsOnDisk = true;
+            break;
+        }
+    }
+
+    if (!actualImagePath) {
+        actualImagePath = `/public/image_data/${st}/${subjStr}/${encodeURIComponent(fileName)}`;
+    }
+
+    // 2. Meyar və sual şəkillərini təyin edirik
+    const meyarFolder = path.join(__dirname, 'public', 'image_meyar', subjStr, String(exam));
+    const qFolder = path.join(__dirname, 'public', 'image_question', subjStr, String(exam));
+
+    const meyarFile = getMatchingFile(meyarFolder, qIndex, question);
+    const qFile = getMatchingFile(qFolder, qIndex, question);
+
+    const meyarImage = meyarFile ? `/public/image_meyar/${subjStr}/${exam}/${encodeURIComponent(meyarFile)}` : '/public/image_meyar/1.jpg';
+    const questionImage = qFile ? `/public/image_question/${subjStr}/${exam}/${encodeURIComponent(qFile)}` : '/public/image_question/sual_Страница_1.jpg';
+
+    return {
+        actualImagePath,
+        fileExistsOnDisk,
+        meyarImage,
+        questionImage,
+        exam,
+        question,
+        oldname
+    };
+}
+
+app.get('/', (request, response) => {
+    response.redirect('/login');
+});
+
+app.get('/login', (request, response) => {
+    if (request.session.user) {
+        return response.redirect('/dashboard');
+    }
+    response.render('login', { errorMessage: null });
+});
+
+app.post('/login', async (request, response) => {
+    try {
+        const fin = (request.body.marker_fin || '').trim().toUpperCase();
+        const [rows] = await db.query('SELECT * FROM markers14 WHERE fin = ?', [fin]);
+        if (rows.length === 0) {
+            return response.render('login', { 
+                errorMessage: 'Daxil edilən FİN kod düzgün deyil və ya istifadəçi tapılmadı!' 
+            });
+        }
+        request.session.user = rows[0];
+        request.session.save((err) => {
+            if (err) console.error('Sessiya saxlanma xətası:', err);
+            response.redirect('/dashboard');
+        });
+    } catch (err) {
+        console.error('Login xətası:', err);
+        response.render('login', { errorMessage: 'Giriş zamanı sistem xətası baş verdi.' });
+    }
+});
+
+app.get('/logout', (request, response) => {
+    if (request.session) {
+        request.session.destroy((err) => {
+            if (err) console.error('Sessiya ləğv xətası:', err);
+            response.clearCookie('connect.sid');
+            response.redirect('/login');
+        });
+    } else {
+        response.clearCookie('connect.sid');
+        response.redirect('/login');
+    }
+});
+
+// Dashboard səhifəsi
+app.get('/dashboard', async (request, response) => {
+    const user = request.session.user;
+    if (!user) {
+        return response.redirect('/login');
+    }
+
+    try {
+        // Müəllimin tamamladığı mərhələləri əldə edirik
+        const [sessions] = await db.query(
+            'SELECT stage, part, created_at FROM exam_sessions WHERE marker_fin = ? AND status = "completed" ORDER BY id ASC',
+            [user.FIN]
+        );
+
+        const s1p1 = sessions.find(s => s.stage === 1 && s.part === 1);
+        const s1p2 = sessions.find(s => s.stage === 1 && s.part === 2);
+        const s2p1 = sessions.find(s => s.stage === 2 && s.part === 1);
+        const s2p2 = sessions.find(s => s.stage === 2 && s.part === 2);
+
+        const progress = {
+            s1p1_completed: !!s1p1,
+            s1p1_date: s1p1 ? new Date(s1p1.created_at).toLocaleString('az-AZ') : null,
+            s1p2_completed: !!s1p2,
+            s1p2_date: s1p2 ? new Date(s1p2.created_at).toLocaleString('az-AZ') : null,
+            s2p1_completed: !!s2p1,
+            s2p1_date: s2p1 ? new Date(s2p1.created_at).toLocaleString('az-AZ') : null,
+            s2p2_completed: !!s2p2,
+            s2p2_date: s2p2 ? new Date(s2p2.created_at).toLocaleString('az-AZ') : null,
+            s1p2_unlocked: !!s1p1,
+            s2p1_unlocked: !!s1p2,
+            s2p2_unlocked: !!s2p1
+        };
+
+        // Ümumi irəliləyiş faizi
+        let completedCount = 0;
+        if (progress.s1p1_completed) completedCount++;
+        if (progress.s1p2_completed) completedCount++;
+        if (progress.s2p1_completed) completedCount++;
+        if (progress.s2p2_completed) completedCount++;
+        const percent = Math.round((completedCount / 4) * 100);
+
+        response.render('dashboard', {
+            SAA: user.SAA,
+            FIN: user.FIN,
+            SUBJ: SUBJS[user.SUBJ] || 'Coğrafiya',
+            progress: progress,
+            percent: percent
+        });
+    } catch (err) {
+        console.error('Dashboard xətası:', err);
+        response.status(500).send('Dashboard məlumatları yüklənərkən xəta baş verdi.');
+    }
+});
+
+// İmtahana başlama
+app.post('/api/start-exam', async (request, response) => {
+    const user = request.session.user;
+    if (!user) {
+        return response.redirect('/login');
+    }
+
+    const stage = parseInt(request.body.stage, 10) || 1;
+    const part = parseInt(request.body.part, 10) || 1;
+
+    // Əvvəlki mərhələlərin tamamlanıb-tamamlanmadığını yoxlayırıq
+    try {
+        if (stage === 1 && part === 2) {
+            const [check] = await db.query(
+                'SELECT id FROM exam_sessions WHERE marker_fin = ? AND stage = 1 AND part = 1 LIMIT 1',
+                [user.FIN]
+            );
+            if (check.length === 0) {
+                return response.redirect('/dashboard');
+            }
+        } else if (stage === 2 && part === 1) {
+            const [check] = await db.query(
+                'SELECT id FROM exam_sessions WHERE marker_fin = ? AND stage = 1 AND part = 2 LIMIT 1',
+                [user.FIN]
+            );
+            if (check.length === 0) {
+                return response.redirect('/dashboard');
+            }
+        } else if (stage === 2 && part === 2) {
+            const [check] = await db.query(
+                'SELECT id FROM exam_sessions WHERE marker_fin = ? AND stage = 2 AND part = 1 LIMIT 1',
+                [user.FIN]
+            );
+            if (check.length === 0) {
+                return response.redirect('/dashboard');
+            }
+        }
+
+        // Cari imtahan parametrlərini təyin edirik və aktiv tapşırıq keşini sıfırlayırıq
+        request.session.currentExam = { stage, part };
+        request.session.activeTasks = null;
+        request.session.save((err) => {
+            if (err) console.error('Sessiya saxlanma xətası:', err);
+            response.redirect('/exam');
+        });
+    } catch (err) {
+        console.error('İmtahana başlama xətası:', err);
+        response.redirect('/dashboard');
+    }
+});
+
+// İmtahan səhifəsi
+app.get('/exam', async (request, response) => {
+    const user = request.session.user;
+    if (!user) {
+        return response.redirect('/login');
+    }
+
+    // Admin tərəfindən sıfırlama vaxtını yoxlayırıq
+    let lastResetTime = 0;
+    try {
+        const [resets] = await db.query(
+            'SELECT reset_at FROM exam_resets WHERE marker_fin = ? OR marker_fin = "__ALL__" ORDER BY reset_at DESC LIMIT 1',
+            [user.FIN]
+        );
+        if (resets.length > 0) {
+            lastResetTime = new Date(resets[0].reset_at).getTime();
+        }
+    } catch (rErr) {
+        console.warn('Reset yoxlanarkən xəbərdarlıq:', rErr.message);
+    }
+
+    // Əgər sessiyada currentExam yoxdursa (çıxıb-girəndə və ya birbaşa /exam açıldıqda)
+    let currentExam = request.session.currentExam;
+    if (!currentExam) {
+        try {
+            // 1. Aktiv qaralama varmı?
+            const [draftRows] = await db.query(
+                'SELECT stage, part FROM exam_drafts WHERE marker_fin = ? ORDER BY stage DESC, part DESC LIMIT 1',
+                [user.FIN]
+            );
+            if (draftRows.length > 0) {
+                currentExam = { stage: draftRows[0].stage, part: draftRows[0].part };
+            } else {
+                // 2. Tamamlanmış sessiyalar
+                const [sessions] = await db.query(
+                    'SELECT stage, part FROM exam_sessions WHERE marker_fin = ? AND status = "completed" ORDER BY stage DESC, part DESC LIMIT 1',
+                    [user.FIN]
+                );
+                if (sessions.length > 0) {
+                    const last = sessions[0];
+                    if (last.stage === 1 && last.part === 1) {
+                        currentExam = { stage: 1, part: 2 };
+                    } else if (last.stage === 1 && last.part === 2) {
+                        currentExam = { stage: 2, part: 1 };
+                    } else if (last.stage === 2 && last.part === 1) {
+                        currentExam = { stage: 2, part: 2 };
+                    } else {
+                        return response.redirect('/dashboard');
+                    }
+                } else {
+                    currentExam = { stage: 1, part: 1 };
+                }
+            }
+        } catch (e) {
+            currentExam = { stage: 1, part: 1 };
+        }
+        request.session.currentExam = currentExam;
+    }
+
+    const stage = currentExam.stage;
+    const part = currentExam.part;
+
+    try {
+        // Cari mərhələ üçün yadda saxlanılmış qaralamanı yoxlayırıq
+        let draftData = null;
+        try {
+            const [draftRows] = await db.query(
+                'SELECT draft_data FROM exam_drafts WHERE marker_fin = ? AND stage = ? AND part = ? LIMIT 1',
+                [user.FIN, stage, part]
+            );
+            if (draftRows.length > 0 && draftRows[0].draft_data) {
+                draftData = typeof draftRows[0].draft_data === 'string' ? JSON.parse(draftRows[0].draft_data) : draftRows[0].draft_data;
+            }
+        } catch (draftErr) {
+            console.warn('Qaralama yüklənərkən xəbərdarlıq:', draftErr.message);
+        }
+
+        let tasks = [];
+        const encoderNotes = getEncoderNotes();
+
+        // Əgər qaralamada artıq bu istifadəçiyə təyin edilmiş tapşırıqlar varsa, onları bərpa edirik (çıxıb-girəndə suallar dəyişməsin!)
+        if (draftData && draftData.tasks && Array.isArray(draftData.tasks) && draftData.tasks.length > 0) {
+            tasks = draftData.tasks;
+            request.session.activeTasks = { stage, part, tasks };
+        }
+
+        // 1-ci Mərhələ, 1-ci Hissə: 1 qovluğundan təsadüfi 5 tapşırıq
+        if (tasks.length === 0 && stage === 1 && part === 1) {
+            if (request.session.activeTasks && request.session.activeTasks.stage === 1 && request.session.activeTasks.part === 1) {
+                tasks = request.session.activeTasks.tasks;
+            } else {
+                let folder1 = path.join(__dirname, 'public', 'image_data', '1', String(user.SUBJ || '9'));
+                let urlPrefix = `/public/image_data/1/${user.SUBJ || '9'}`;
+                if (!fsSync.existsSync(folder1)) {
+                    folder1 = path.join(__dirname, 'public', 'image_data', '1');
+                    urlPrefix = '/public/image_data/1';
+                }
+
+                const allFiles = (await fs.readdir(folder1)).filter(f => f.toLowerCase().endsWith('.jpg'));
+                const selectedFiles = getRandomSample(allFiles, 5);
+
+                tasks = selectedFiles.map(file => buildTaskFromFilename(file, urlPrefix, user));
+                request.session.activeTasks = { stage: 1, part: 1, tasks };
+            }
+        }
+        // 1-ci Mərhələ, 2-ci Hissə: 1-ci hissədəki həmin 5 tapşırıq (eyni ardıcıllıqla) + encoder qeydləri + müəllimin əvvəlki rəyi
+        else if (tasks.length === 0 && stage === 1 && part === 2) {
+            const [lastS1P1] = await db.query(
+                'SELECT id FROM exam_sessions WHERE marker_fin = ? AND stage = 1 AND part = 1 ORDER BY id DESC LIMIT 1',
+                [user.FIN]
+            );
+
+            if (lastS1P1.length === 0) {
+                return response.redirect('/dashboard');
+            }
+
+            const [evals] = await db.query(
+                'SELECT * FROM exam_evaluations WHERE session_id = ? ORDER BY task_order ASC',
+                [lastS1P1[0].id]
+            );
+
+            let urlPrefix = `/public/image_data/1/${user.SUBJ || '9'}`;
+            let folder1 = path.join(__dirname, 'public', 'image_data', '1', String(user.SUBJ || '9'));
+            if (!fsSync.existsSync(folder1)) {
+                urlPrefix = '/public/image_data/1';
+            }
+
+            tasks = evals.map(row => {
+                const baseTask = buildTaskFromFilename(row.file_name, urlPrefix, user);
+                const enc = encoderNotes[String(row.aid)] || {};
+                return {
+                    ...baseTask,
+                    initialScore: row.score || '',
+                    initialComment: row.comment || '',
+                    encoderNote: enc.note || '',
+                    encoderResult: enc.result || ''
+                };
+            });
+
+            request.session.activeTasks = { stage: 1, part: 2, tasks };
+        }
+        // 2-ci Mərhələ, 1-ci Hissə: 2 qovluğundan təsadüfi 25 tapşırıq
+        else if (tasks.length === 0 && stage === 2 && part === 1) {
+            if (request.session.activeTasks && request.session.activeTasks.stage === 2 && request.session.activeTasks.part === 1) {
+                tasks = request.session.activeTasks.tasks;
+            } else {
+                let folder2 = path.join(__dirname, 'public', 'image_data', '2');
+                let urlPrefix = '/public/image_data/2';
+                if (fsSync.existsSync(path.join(folder2, String(user.SUBJ || '9')))) {
+                    folder2 = path.join(folder2, String(user.SUBJ || '9'));
+                    urlPrefix = `/public/image_data/2/${user.SUBJ || '9'}`;
+                }
+
+                const allFiles = (await fs.readdir(folder2)).filter(f => f.toLowerCase().endsWith('.jpg'));
+                const selectedFiles = getRandomSample(allFiles, 25);
+
+                tasks = selectedFiles.map(file => buildTaskFromFilename(file, urlPrefix, user));
+                request.session.activeTasks = { stage: 2, part: 1, tasks };
+            }
+        }
+        // 2-ci Mərhələ, 2-ci Hissə: 2-ci Mərhələ 1-ci Hissədəki həmin 25 tapşırıq (eyni sıra ilə), ilkin bal və rəy ilə (nümunə rəy olmadan)
+        else if (tasks.length === 0 && stage === 2 && part === 2) {
+            const [lastS2P1] = await db.query(
+                'SELECT id FROM exam_sessions WHERE marker_fin = ? AND stage = 2 AND part = 1 ORDER BY id DESC LIMIT 1',
+                [user.FIN]
+            );
+
+            if (lastS2P1.length === 0) {
+                return response.redirect('/dashboard');
+            }
+
+            const [evals] = await db.query(
+                'SELECT * FROM exam_evaluations WHERE session_id = ? ORDER BY task_order ASC',
+                [lastS2P1[0].id]
+            );
+
+            let folder2 = path.join(__dirname, 'public', 'image_data', '2');
+            let urlPrefix = '/public/image_data/2';
+            if (fsSync.existsSync(path.join(folder2, String(user.SUBJ || '9')))) {
+                folder2 = path.join(folder2, String(user.SUBJ || '9'));
+                urlPrefix = `/public/image_data/2/${user.SUBJ || '9'}`;
+            }
+
+            tasks = evals.map(row => {
+                const baseTask = buildTaskFromFilename(row.file_name, urlPrefix, user);
+                return {
+                    ...baseTask,
+                    initialScore: (row.score !== null && row.score !== undefined) ? String(row.score) : '',
+                    initialComment: row.comment || '',
+                    encoderNote: '',   // Nümunə rəy yoxdur!
+                    encoderResult: ''  // Nümunə bal yoxdur!
+                };
+            });
+
+            request.session.activeTasks = { stage: 2, part: 2, tasks };
+        } else if (tasks.length === 0) {
+            return response.redirect('/dashboard');
+        }
+
+        const allPaths = tasks.map(t => t.path);
+
+        response.render('exam-page', {
+            stage: stage,
+            part: part,
+            images: allPaths,
+            tasks: tasks,
+            user: user,
+            draftData: draftData,
+            lastResetTime: lastResetTime,
+            meyarImage: tasks[0] ? tasks[0].meyarImage : '/public/image_meyar/1.jpg',
+            questionImage: tasks[0] ? tasks[0].questionImage : '/public/image_question/sual_Страница_1.jpg'
+        });
+    } catch (err) {
+        console.error('Exam səhifəsi yüklənərkən xəta:', err);
+        response.status(500).send('İmtahan tapşırıqları hazırlanarkən xəta baş verdi.');
+    }
+});
+
+// Müəllimin hər bir tapşırıq və ya ümumi imtahan üzrə qaralamasını yadda saxlaması (Təsdiqlənməmiş)
+app.post('/api/save-draft', async (request, response) => {
+    const user = request.session.user;
+    if (!user) {
+        return response.status(401).json({ success: false, message: 'İstifadəçi sessiyası bitib.' });
+    }
+
+    try {
+        const { stage, part, draftData } = request.body;
+        const examStage = parseInt(stage, 10) || 1;
+        const examPart = parseInt(part, 10) || 1;
+
+        if (!draftData) {
+            return response.status(400).json({ success: false, message: 'Qaralama məlumatı boşdur.' });
+        }
+
+        const jsonStr = JSON.stringify(draftData);
+
+        await db.query(`
+            INSERT INTO exam_drafts (marker_fin, stage, part, draft_data)
+            VALUES (?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE draft_data = VALUES(draft_data), updated_at = CURRENT_TIMESTAMP
+        `, [user.FIN, examStage, examPart, jsonStr]);
+
+        response.json({
+            success: true,
+            message: 'Qaralama uğurla yadda saxlanıldı.'
+        });
+    } catch (err) {
+        console.error('Qaralama saxlanılarkən xəta:', err);
+        response.status(500).json({ success: false, message: 'Məlumatı yadda saxlamaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.' });
+    }
+});
+
+// Qiymətləndirmə nəticələrinin təsdiqlənməsi
+app.post('/api/finish-exam', async (request, response) => {
+    const user = request.session.user;
+    if (!user) {
+        return response.status(401).json({ success: false, message: 'Sistemdə qalma müddətiniz bitib. Zəhmət olmasa yenidən daxil olun.' });
+    }
+
+    try {
+        const { stage, part, evaluations } = request.body;
+        const examStage = parseInt(stage, 10) || 1;
+        const examPart = parseInt(part, 10) || 1;
+
+        if (!evaluations || !Array.isArray(evaluations) || evaluations.length === 0) {
+            return response.status(400).json({ success: false, message: 'Qiymətləndirmə məlumatları boşdur.' });
+        }
+
+        const taskFiles = evaluations.map(e => e.fileName);
+
+        // 1. exam_sessions cədvəlinə sessiya yazılır
+        const [sessionResult] = await db.query(
+            `INSERT INTO exam_sessions (marker_fin, marker_saa, stage, part, assigned_tasks, status) 
+             VALUES (?, ?, ?, ?, ?, 'completed')`,
+            [user.FIN, user.SAA, examStage, examPart, JSON.stringify(taskFiles)]
+        );
+        const sessionId = sessionResult.insertId;
+
+        // 2. exam_evaluations cədvəlinə hər tapşırığın cavabı yazılır
+        const encoderNotesAll = getEncoderNotes();
+        for (let i = 0; i < evaluations.length; i++) {
+            const ev = evaluations[i];
+            const aid = ev.aid || (ev.fileName ? ev.fileName.split('_')[0] : '');
+            const enc = encoderNotesAll[String(aid)] || {};
+            const encResult = ev.encoderResult || (enc.result !== undefined && enc.result !== '' ? String(enc.result) : null);
+            const encNote = ev.encoderNote || enc.note || null;
+
+            await db.query(
+                `INSERT INTO exam_evaluations 
+                 (session_id, marker_fin, marker_saa, stage, part, task_order, aid, file_name, exam, question, score, comment, initial_comment, encoder_note, encoder_result)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    sessionId,
+                    user.FIN,
+                    user.SAA,
+                    examStage,
+                    examPart,
+                    ev.pageNumber || (i + 1),
+                    aid,
+                    ev.fileName || '',
+                    ev.exam || '',
+                    ev.question || '',
+                    String(ev.selectedOption || ''),
+                    ev.textareaValue || '',
+                    ev.initialComment || null,
+                    encNote,
+                    encResult
+                ]
+            );
+
+            // Geriye uyğunluq üçün logs cədvəlinə də qeyd əlavə edilir
+            try {
+                const [maxLog] = await db.query('SELECT COALESCE(MAX(LOG_ID), 0) AS max_id FROM logs');
+                const nextLogId = (maxLog[0].max_id || 0) + 1;
+                await db.query(
+                    `INSERT INTO logs (LOG_ID, MARK, COMMENT, COMMENT_IF, STATE) 
+                     VALUES (?, ?, ?, ?, ?)`,
+                    [
+                        nextLogId,
+                        parseInt(ev.selectedOption, 10) || 0,
+                        (ev.textareaValue || '').substring(0, 500),
+                        (ev.encoderNote || ev.initialComment || '').substring(0, 500),
+                        String(examStage)
+                    ]
+                );
+            } catch (logErr) {
+                console.warn('logs cədvəlinə yazılarkən xəbərdarlıq:', logErr.message);
+            }
+        }
+
+        // Təsdiqlənmiş imtahan üçün mövcud qaralamanı təmizləyirik
+        try {
+            await db.query('DELETE FROM exam_drafts WHERE marker_fin = ? AND stage = ? AND part = ?', [user.FIN, examStage, examPart]);
+        } catch (draftCleanErr) {
+            console.warn('Qaralama təmizlənərkən xəbərdarlıq:', draftCleanErr.message);
+        }
+
+        // Aktiv sessiyanı təmizləyirik
+        request.session.activeTasks = null;
+        request.session.currentExam = null;
+
+        console.log(`FİN: ${user.FIN} üçün Mərhələ ${examStage}, Hissə ${examPart} uğurla tamamlandı. (${evaluations.length} tapşırıq)`);
+
+        response.json({
+            success: true,
+            message: `Mərhələ ${examStage}, Hissə ${examPart} qiymətləndirməsi uğurla tamamlandı və təsdiq edildi!`
+        });
+    } catch (error) {
+        console.error('Qiymətləndirmə saxlanılarkən xəta:', error);
+        response.status(500).json({
+            success: false,
+            message: 'Nəticələri tamamlamaq mümkün olmadı. Zəhmət olmasa internet bağlantınızı yoxlayıb yenidən cəhd edin.'
+        });
+    }
+});
+
+// ==================== ADMIN PANELİ MARŞRUTLARI ====================
+
+// Admin hüquqlarını yoxlayan middleware
+function requireAdmin(request, response, next) {
+    if (request.session && request.session.isAdmin) {
+        return next();
+    }
+    response.redirect('/admin/login');
+}
+
+// Admin giriş səhifəsi
+app.get('/admin/login', (request, response) => {
+    if (request.session && request.session.isAdmin) {
+        return response.redirect('/admin');
+    }
+    response.render('admin-login', { errorMessage: null });
+});
+
+// Admin giriş sorğusu
+app.post('/admin/login', (request, response) => {
+    const { username, password } = request.body;
+    if (username === 'admin' && (password === 'dim2026' || password === 'admin123')) {
+        request.session.isAdmin = true;
+        request.session.adminUser = username;
+        return response.redirect('/admin');
+    }
+    response.render('admin-login', { errorMessage: 'İstifadəçi adı və ya şifrə yanlışdır!' });
+});
+
+// Admin çıxış
+app.get('/admin/logout', (request, response) => {
+    if (request.session) {
+        request.session.isAdmin = false;
+        request.session.adminUser = null;
+    }
+    response.redirect('/admin/login');
+});
+
+// Admin əsas paneli
+app.get('/admin', requireAdmin, async (request, response) => {
+    try {
+        // Bütün müəllimlər
+        const [teachers] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
+        const teacherMap = {};
+        teachers.forEach(t => { teacherMap[t.FIN] = t; });
+
+        // Bütün tamamlanmış imtahan sessiyaları
+        const [sessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
+
+        // Bütün qiymətləndirmələr
+        const [allEvaluations] = await db.query('SELECT * FROM exam_evaluations ORDER BY session_id DESC, task_order ASC');
+
+        // Bütün aktiv qaralamalar (Yadda saxlanılmış tapşırıqlar)
+        const [drafts] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts');
+        const draftMap = {};
+        for (const d of drafts) {
+            if (!draftMap[d.marker_fin]) draftMap[d.marker_fin] = {};
+            draftMap[d.marker_fin][`${d.stage}_${d.part}`] = d;
+        }
+
+        // Etalon qeydləri (encoder.xlsx)
+        const encoderNotes = getEncoderNotes();
+
+        // 1-ci Mərhələ 1-ci Hissə və 2-ci Mərhələ 1-ci Hissənin ilkin ballarını və rəylərini xəritələndiririk
+        const s1p1ScoreMap = {};
+        const s1p1CommentMap = {};
+        const s2p1ScoreMap = {};
+        const s2p1CommentMap = {};
+        for (const ev of allEvaluations) {
+            const key = `${ev.marker_fin}_${ev.file_name}`;
+            if (ev.stage === 1 && ev.part === 1) {
+                if (s1p1ScoreMap[key] === undefined) {
+                    s1p1ScoreMap[key] = ev.score;
+                    s1p1CommentMap[key] = ev.comment;
+                }
+            } else if (ev.stage === 2 && ev.part === 1) {
+                if (s2p1ScoreMap[key] === undefined) {
+                    s2p1ScoreMap[key] = ev.score;
+                    s2p1CommentMap[key] = ev.comment;
+                }
+            }
+        }
+
+        // Qiymətləndirmələri sessiyalar üzrə qruplaşdırırıq və etalonla müqayisə edirik
+        const evalsBySession = {};
+        const changedTeachersMap = {};
+
+        for (const ev of allEvaluations) {
+            if (!evalsBySession[ev.session_id]) evalsBySession[ev.session_id] = [];
+
+            const aid = String(ev.aid || (ev.file_name ? ev.file_name.split('_')[0] : ''));
+            const enc = encoderNotes[aid] || {};
+            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (ev.encoder_result !== null && ev.encoder_result !== undefined ? String(ev.encoder_result) : '');
+            const realNote = enc.note || ev.encoder_note || '';
+
+            const teacherScore = String(ev.score !== null && ev.score !== undefined ? ev.score : '');
+            const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
+
+            const mapKey = `${ev.marker_fin}_${ev.file_name}`;
+            let initialScore = null;
+            let initialComment = '';
+            let isPart2 = false;
+
+            if (ev.stage === 1 && ev.part === 2) {
+                isPart2 = true;
+                initialScore = s1p1ScoreMap[mapKey] !== undefined ? s1p1ScoreMap[mapKey] : ev.score;
+                initialComment = ev.initial_comment || s1p1CommentMap[mapKey] || '';
+            } else if (ev.stage === 2 && ev.part === 2) {
+                isPart2 = true;
+                initialScore = s2p1ScoreMap[mapKey] !== undefined ? s2p1ScoreMap[mapKey] : ev.score;
+                initialComment = ev.initial_comment || s2p1CommentMap[mapKey] || '';
+            } else {
+                initialComment = ev.initial_comment || '';
+            }
+
+            const isScoreChanged = (isPart2 && initialScore !== null && String(initialScore) !== String(ev.score));
+            const isCommentChanged = (isPart2 && initialComment && (initialComment.trim() !== (ev.comment || '').trim()));
+
+            if (isPart2 && (isCommentChanged || isScoreChanged)) {
+                changedTeachersMap[ev.marker_fin] = (changedTeachersMap[ev.marker_fin] || 0) + 1;
+            }
+
+            const imgInfo = resolveTaskImages(ev.file_name, ev.stage, 9);
+
+            evalsBySession[ev.session_id].push({
+                ...ev,
+                aid,
+                realScore,
+                realNote,
+                teacherScore,
+                isScoreMatch,
+                initialScore,
+                initialComment,
+                isScoreChanged,
+                isCommentChanged,
+                imagePath: imgInfo.actualImagePath,
+                fileExistsOnDisk: imgInfo.fileExistsOnDisk,
+                meyarImage: imgInfo.meyarImage,
+                questionImage: imgInfo.questionImage,
+                exam: ev.exam || imgInfo.exam,
+                question: ev.question || imgInfo.question
+            });
+        }
+
+        // Sessiyaları müəllim üzrə xəritələndiririk (Tab 1 üçün)
+        const sessionMap = {};
+        for (const s of sessions) {
+            if (!sessionMap[s.marker_fin]) sessionMap[s.marker_fin] = {};
+            sessionMap[s.marker_fin][`${s.stage}_${s.part}`] = s;
+        }
+
+        let s1p1Count = 0;
+        let s1p2Count = 0;
+        let s2p1Count = 0;
+        let s2p2Count = 0;
+        let totalDraftsCount = 0;
+
+        const teacherList = teachers.map(t => {
+            const userSessions = sessionMap[t.FIN] || {};
+            const s1p1 = !!userSessions['1_1'];
+            const s1p2 = !!userSessions['1_2'];
+            const s2p1 = !!userSessions['2_1'];
+            const s2p2 = !!userSessions['2_2'];
+
+            if (s1p1) s1p1Count++;
+            if (s1p2) s1p2Count++;
+            if (s2p1) s2p1Count++;
+            if (s2p2) s2p2Count++;
+
+            const changedCount = changedTeachersMap[t.FIN] || 0;
+
+            const userDrafts = draftMap[t.FIN] || {};
+            const draft_s1p1 = !!userDrafts['1_1'];
+            const draft_s1p2 = !!userDrafts['1_2'];
+            const draft_s2p1 = !!userDrafts['2_1'];
+            const draft_s2p2 = !!userDrafts['2_2'];
+            const hasDraft = draft_s1p1 || draft_s1p2 || draft_s2p1 || draft_s2p2;
+            if (hasDraft) totalDraftsCount++;
+
+            return {
+                FIN: t.FIN,
+                SAA: t.SAA,
+                SUBJ: t.SUBJ,
+                SUBJ_NAME: SUBJS[t.SUBJ] || 'Coğrafiya',
+                s1p1,
+                s1p2,
+                s2p1,
+                s2p2,
+                hasChangesInPart2: changedCount > 0,
+                changedCount,
+                hasDraft,
+                draft_s1p1,
+                draft_s1p2,
+                draft_s2p1,
+                draft_s2p2
+            };
+        });
+
+        // Tab 2: Cavablar və Etalon Nəticələri Cədvəli üçün məlumatlar
+        const answersSessions = [];
+        for (const s of sessions) {
+            const t = teacherMap[s.marker_fin] || { SAA: s.marker_saa || s.marker_fin, FIN: s.marker_fin, SUBJ: 9 };
+            const sEvals = evalsBySession[s.id] || [];
+            const totalTasks = sEvals.length;
+            const correctCount = sEvals.filter(e => e.isScoreMatch).length;
+            const changedReviewsCount = sEvals.filter(e => e.isCommentChanged).length;
+            const changedScoresCount = sEvals.filter(e => e.isScoreChanged).length;
+            const accuracyPct = totalTasks > 0 ? Math.round((correctCount / totalTasks) * 100) : 0;
+
+            let stageLabel = '';
+            if (s.stage === 1 && s.part === 1) stageLabel = 'Mərhələ 1, Hissə 1 (İlkin)';
+            else if (s.stage === 1 && s.part === 2) stageLabel = 'Mərhələ 1, Hissə 2 (Müqayisə)';
+            else if (s.stage === 2 && s.part === 1) stageLabel = 'Mərhələ 2, Hissə 1 (Kütləvi - 25 sual)';
+            else if (s.stage === 2 && s.part === 2) stageLabel = 'Mərhələ 2, Hissə 2 (Təkrar Yoxlama - 25 sual)';
+            else stageLabel = `Mərhələ ${s.stage}, Hissə ${s.part}`;
+
+            answersSessions.push({
+                sessionId: s.id,
+                fin: s.marker_fin,
+                saa: t.SAA,
+                subj: t.SUBJ,
+                subjName: SUBJS[t.SUBJ] || 'Coğrafiya',
+                stage: s.stage,
+                part: s.part,
+                stageLabel,
+                createdAt: s.created_at,
+                totalTasks,
+                correctCount,
+                ratioStr: `${correctCount} / ${totalTasks}`,
+                accuracyPct,
+                changedReviewsCount,
+                changedScoresCount,
+                hasChanges: (changedReviewsCount > 0 || changedScoresCount > 0),
+                evaluations: sEvals
+            });
+        }
+
+        response.render('admin-dashboard', {
+            adminUser: request.session.adminUser || 'admin',
+            totalTeachers: teachers.length,
+            s1p1Count,
+            s1p2Count,
+            s2p1Count,
+            s2p2Count,
+            totalDraftsCount,
+            changedReviewsCount: Object.keys(changedTeachersMap).length,
+            teachers: teacherList,
+            answersSessions: answersSessions
+        });
+    } catch (err) {
+        console.error('Admin paneli yüklənərkən xəta:', err);
+        response.status(500).send('Admin paneli xətası: ' + err.message);
+    }
+});
+
+// Admin Excel İxracı (Ballar və Cavablar Cədvəlinin Excel Faylına Yadda Saxlanması)
+app.get('/admin/export-excel', requireAdmin, async (request, response) => {
+    try {
+        const { stage: filterStage, onlyChanged } = request.query;
+
+        // Bütün müəllimlər
+        const [teachers] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
+        const teacherMap = {};
+        teachers.forEach(t => { teacherMap[t.FIN] = t; });
+
+        // Bütün tamamlanmış sessiyalar
+        const [sessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
+
+        // Bütün qiymətləndirmələr
+        const [allEvaluations] = await db.query('SELECT * FROM exam_evaluations ORDER BY session_id DESC, task_order ASC');
+
+        // Bütün aktiv qaralamalar
+        const [drafts] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts');
+        const draftMap = {};
+        for (const d of drafts) {
+            if (!draftMap[d.marker_fin]) draftMap[d.marker_fin] = {};
+            draftMap[d.marker_fin][`${d.stage}_${d.part}`] = d;
+        }
+
+        const encoderNotes = getEncoderNotes();
+
+        // 1-ci Mərhələ 1-ci Hissə və 2-ci Mərhələ 1-ci Hissənin ilkin ballarını və rəylərini xəritələndiririk
+        const s1p1ScoreMap = {};
+        const s1p1CommentMap = {};
+        const s2p1ScoreMap = {};
+        const s2p1CommentMap = {};
+        for (const ev of allEvaluations) {
+            const key = `${ev.marker_fin}_${ev.file_name}`;
+            if (ev.stage === 1 && ev.part === 1) {
+                if (s1p1ScoreMap[key] === undefined) {
+                    s1p1ScoreMap[key] = ev.score;
+                    s1p1CommentMap[key] = ev.comment;
+                }
+            } else if (ev.stage === 2 && ev.part === 1) {
+                if (s2p1ScoreMap[key] === undefined) {
+                    s2p1ScoreMap[key] = ev.score;
+                    s2p1CommentMap[key] = ev.comment;
+                }
+            }
+        }
+
+        const evalsBySession = {};
+        const changedTeachersMap = {};
+
+        for (const ev of allEvaluations) {
+            if (!evalsBySession[ev.session_id]) evalsBySession[ev.session_id] = [];
+
+            const aid = String(ev.aid || (ev.file_name ? ev.file_name.split('_')[0] : ''));
+            const enc = encoderNotes[aid] || {};
+            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (ev.encoder_result !== null && ev.encoder_result !== undefined ? String(ev.encoder_result) : '');
+            const realNote = enc.note || ev.encoder_note || '';
+
+            const teacherScore = String(ev.score !== null && ev.score !== undefined ? ev.score : '');
+            const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
+
+            const mapKey = `${ev.marker_fin}_${ev.file_name}`;
+            let initialScore = null;
+            let initialComment = '';
+            let isPart2 = false;
+
+            if (ev.stage === 1 && ev.part === 2) {
+                isPart2 = true;
+                initialScore = s1p1ScoreMap[mapKey] !== undefined ? s1p1ScoreMap[mapKey] : ev.score;
+                initialComment = ev.initial_comment || s1p1CommentMap[mapKey] || '';
+            } else if (ev.stage === 2 && ev.part === 2) {
+                isPart2 = true;
+                initialScore = s2p1ScoreMap[mapKey] !== undefined ? s2p1ScoreMap[mapKey] : ev.score;
+                initialComment = ev.initial_comment || s2p1CommentMap[mapKey] || '';
+            } else {
+                initialComment = ev.initial_comment || '';
+            }
+
+            const isScoreChanged = (isPart2 && initialScore !== null && String(initialScore) !== String(ev.score));
+            const isCommentChanged = (isPart2 && initialComment && (initialComment.trim() !== (ev.comment || '').trim()));
+
+            if (isPart2 && (isCommentChanged || isScoreChanged)) {
+                changedTeachersMap[ev.marker_fin] = (changedTeachersMap[ev.marker_fin] || 0) + 1;
+            }
+
+            evalsBySession[ev.session_id].push({
+                ...ev,
+                aid,
+                realScore,
+                realNote,
+                teacherScore,
+                isScoreMatch,
+                initialScore,
+                initialComment,
+                isScoreChanged,
+                isCommentChanged
+            });
+        }
+
+        // 1. Sheet: Sessiyalar və Qiymətləndirmə İcmalı
+        const summaryRows = [];
+        // 2. Sheet: Detallı Bütün Suallar və Rəylər
+        const detailRows = [];
+
+        for (const s of sessions) {
+            const t = teacherMap[s.marker_fin] || { SAA: s.marker_saa || s.marker_fin, FIN: s.marker_fin, SUBJ: 9 };
+            const sEvals = evalsBySession[s.id] || [];
+            const totalTasks = sEvals.length;
+            const correctCount = sEvals.filter(e => e.isScoreMatch).length;
+            const wrongCount = totalTasks - correctCount;
+            const changedReviewsCount = sEvals.filter(e => e.isCommentChanged).length;
+            const changedScoresCount = sEvals.filter(e => e.isScoreChanged).length;
+            const accuracyPct = totalTasks > 0 ? Math.round((correctCount / totalTasks) * 100) : 0;
+
+            const stageKey = `${s.stage}_${s.part}`;
+            if (filterStage && filterStage !== 'all' && stageKey !== filterStage) continue;
+            if (onlyChanged === '1' && changedReviewsCount === 0 && changedScoresCount === 0) continue;
+
+            let stageLabel = '';
+            if (s.stage === 1 && s.part === 1) stageLabel = 'Mərhələ 1, Hissə 1 (İlkin)';
+            else if (s.stage === 1 && s.part === 2) stageLabel = 'Mərhələ 1, Hissə 2 (Müqayisə)';
+            else if (s.stage === 2 && s.part === 1) stageLabel = 'Mərhələ 2, Hissə 1 (Kütləvi - 25 sual)';
+            else if (s.stage === 2 && s.part === 2) stageLabel = 'Mərhələ 2, Hissə 2 (Təkrar Yoxlama - 25 sual)';
+            else stageLabel = `Mərhələ ${s.stage}, Hissə ${s.part}`;
+
+            const createdStr = s.created_at ? new Date(s.created_at).toISOString().replace('T', ' ').substring(0, 19) : '';
+
+            summaryRows.push({
+                'Sessiya №': s.id,
+                'Müəllimin FİN-i': s.marker_fin,
+                'Müəllimin S.A.A.': t.SAA,
+                'Fənn': SUBJS[t.SUBJ] || 'Coğrafiya',
+                'Mərhələ': s.stage,
+                'Hissə': s.part,
+                'Mərhələ Təsviri': stageLabel,
+                'Qiymətləndirmə (Doğru/Cəmi)': `${correctCount} / ${totalTasks}`,
+                'Dəqiqlik Faizi (%)': `${accuracyPct}%`,
+                'Cəmi Sual': totalTasks,
+                'Doğru Cavab': correctCount,
+                'Fərqli Cavab': wrongCount,
+                '2-ci Hissədə Rəy Dəyişib': changedReviewsCount > 0 ? `${changedReviewsCount} rəy` : (s.part === 2 ? 'Dəyişməyib' : '-'),
+                '2-ci Hissədə Bal Dəyişib': changedScoresCount > 0 ? `${changedScoresCount} bal` : (s.part === 2 ? 'Dəyişməyib' : '-'),
+                'Tamamlanma Tarixi': createdStr
+            });
+
+            for (const e of sEvals) {
+                detailRows.push({
+                    'Sessiya №': s.id,
+                    'Müəllimin FİN-i': s.marker_fin,
+                    'Müəllimin S.A.A.': t.SAA,
+                    'Mərhələ / Hissə': stageLabel,
+                    'Sual №': e.task_order,
+                    'Yazı İşi (Fayl)': e.file_name,
+                    'AID': e.aid,
+                    'İmtahan №': e.exam || '',
+                    'Sual İndeksi': e.question || '',
+                    'Daxil Edilən Bal (Marker)': e.teacherScore,
+                    'Excel Əsl Balı (encoder.xlsx)': e.realScore,
+                    'Bal Uyğunluğu': e.isScoreMatch ? 'Doğru (Eynidir)' : 'Fərqlidir',
+                    'Müəllim Rəyi': e.comment || '',
+                    '1-ci Hissədəki İlkin Rəy': s.part === 2 ? (e.initialComment || '') : '',
+                    '2-ci Hissədə Rəy Dəyişib?': s.part === 2 ? (e.isCommentChanged ? 'Bəli' : 'Xeyr') : '-',
+                    '1-ci Hissədəki İlkin Bal': s.part === 2 ? (e.initialScore !== null ? e.initialScore : '') : '',
+                    '2-ci Hissədə Bal Dəyişib?': s.part === 2 ? (e.isScoreChanged ? 'Bəli' : 'Xeyr') : '-',
+                    'Excel Etalon Rəy (encoder.xlsx)': e.realNote || '',
+                    'Tarix': createdStr
+                });
+            }
+        }
+
+        // 3. Sheet: Müəllimlərin Ümumi İmtahan Statusu
+        const sessionMap = {};
+        for (const s of sessions) {
+            if (!sessionMap[s.marker_fin]) sessionMap[s.marker_fin] = {};
+            sessionMap[s.marker_fin][`${s.stage}_${s.part}`] = s;
+        }
+
+        const teacherStatusRows = teachers.map(t => {
+            const userSessions = sessionMap[t.FIN] || {};
+            const s1p1 = !!userSessions['1_1'];
+            const s1p2 = !!userSessions['1_2'];
+            const s2p1 = !!userSessions['2_1'];
+            const s2p2 = !!userSessions['2_2'];
+
+            const userDrafts = draftMap[t.FIN] || {};
+            const draft_s1p1 = !!userDrafts['1_1'];
+            const draft_s1p2 = !!userDrafts['1_2'];
+            const draft_s2p1 = !!userDrafts['2_1'];
+            const draft_s2p2 = !!userDrafts['2_2'];
+
+            const changedCount = changedTeachersMap[t.FIN] || 0;
+
+            const formatStatus = (done, draft) => done ? 'Tamamlandı' : (draft ? 'Qaralama var' : 'Gözləyir');
+
+            return {
+                'Müəllimin FİN-i': t.FIN,
+                'Müəllimin S.A.A.': t.SAA,
+                'Fənn': SUBJS[t.SUBJ] || 'Coğrafiya',
+                'Mərhələ 1 (Hissə 1)': formatStatus(s1p1, draft_s1p1),
+                'Mərhələ 1 (Hissə 2)': formatStatus(s1p2, draft_s1p2),
+                'Mərhələ 2 (Hissə 1)': formatStatus(s2p1, draft_s2p1),
+                'Mərhələ 2 (Hissə 2)': formatStatus(s2p2, draft_s2p2),
+                '2-ci Hissələrdə Dəyişən Sual Sayı': changedCount
+            };
+        });
+
+        const wb = xlsx.utils.book_new();
+
+        const wsSummary = xlsx.utils.json_to_sheet(summaryRows.length > 0 ? summaryRows : [{ 'Məlumat': 'Tamamlanmış sessiya tapılmadı' }]);
+        wsSummary['!cols'] = [
+            { wch: 10 }, { wch: 16 }, { wch: 30 }, { wch: 14 }, { wch: 8 }, { wch: 8 },
+            { wch: 28 }, { wch: 26 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 },
+            { wch: 22 }, { wch: 22 }, { wch: 20 }
+        ];
+        xlsx.utils.book_append_sheet(wb, wsSummary, 'İcmal və Ballar');
+
+        const wsDetails = xlsx.utils.json_to_sheet(detailRows.length > 0 ? detailRows : [{ 'Məlumat': 'Tapşırıq tapılmadı' }]);
+        wsDetails['!cols'] = [
+            { wch: 10 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 8 }, { wch: 24 },
+            { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 22 }, { wch: 24 }, { wch: 16 },
+            { wch: 45 }, { wch: 45 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 50 },
+            { wch: 20 }
+        ];
+        xlsx.utils.book_append_sheet(wb, wsDetails, 'Detallı Tapşırıqlar');
+
+        const wsTeachers = xlsx.utils.json_to_sheet(teacherStatusRows);
+        wsTeachers['!cols'] = [
+            { wch: 16 }, { wch: 30 }, { wch: 14 }, { wch: 22 }, { wch: 32 }, { wch: 22 }, { wch: 28 }
+        ];
+        xlsx.utils.book_append_sheet(wb, wsTeachers, 'Müəllimlərin Statusu');
+
+        const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+        const dateStr = new Date().toISOString().substring(0, 10);
+        response.setHeader('Content-Disposition', `attachment; filename="dim_marker_ballar_${dateStr}.xlsx"`);
+        response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        response.send(buf);
+
+    } catch (err) {
+        console.error('Excel ixrac xətası:', err);
+        response.status(500).send('Excel faylı yaradılarkən xəta baş verdi: ' + err.message);
+    }
+});
+
+// Müəllimin detallı nəticələri (JSON API)
+app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
+    try {
+        const fin = request.params.fin;
+        const [teachers] = await db.query('SELECT * FROM markers14 WHERE fin = ?', [fin]);
+        if (teachers.length === 0) {
+            return response.status(404).json({ success: false, message: 'Müəllim tapılmadı.' });
+        }
+        const teacher = teachers[0];
+        teacher.SUBJ_NAME = SUBJS[teacher.SUBJ] || 'Coğrafiya';
+
+        // Hər mərhələ və hissə üçün ən son tamamlanmış sessiyanın tapşırıqlarını gətiririk (təkrarlanmanın qarşısını alır)
+        async function getLatestEvaluations(stage, part) {
+            const [lastSession] = await db.query(
+                'SELECT id FROM exam_sessions WHERE marker_fin = ? AND stage = ? AND part = ? AND status = "completed" ORDER BY id DESC LIMIT 1',
+                [fin, stage, part]
+            );
+            if (lastSession.length === 0) return [];
+            const [rows] = await db.query(
+                'SELECT * FROM exam_evaluations WHERE session_id = ? ORDER BY task_order ASC',
+                [lastSession[0].id]
+            );
+            return rows;
+        }
+
+        const s1p1Raw = await getLatestEvaluations(1, 1);
+        const s1p2Raw = await getLatestEvaluations(1, 2);
+        const s2p1Raw = await getLatestEvaluations(2, 1);
+        const s2p2Raw = await getLatestEvaluations(2, 2);
+
+        const encoderNotes = getEncoderNotes();
+
+        const s1p1Map = {};
+        const s1p1 = s1p1Raw.map(e => {
+            s1p1Map[e.file_name] = e.score;
+            const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
+            const enc = encoderNotes[aid] || {};
+            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
+            const realNote = enc.note || e.encoder_note || '';
+            const teacherScore = String(e.score || '');
+            const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
+            const imgInfo = resolveTaskImages(e.file_name, 1, teacher.SUBJ || 9);
+            return {
+                ...e,
+                aid,
+                realScore,
+                realNote,
+                teacherScore,
+                isScoreMatch,
+                imagePath: imgInfo.actualImagePath,
+                fileExistsOnDisk: imgInfo.fileExistsOnDisk,
+                meyarImage: imgInfo.meyarImage,
+                questionImage: imgInfo.questionImage,
+                exam: e.exam || imgInfo.exam,
+                question: e.question || imgInfo.question
+            };
+        });
+
+        let hasChanges = false;
+        const s1p2 = s1p2Raw.map(e => {
+            const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
+            const enc = encoderNotes[aid] || {};
+            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
+            const realNote = enc.note || e.encoder_note || '';
+            const teacherScore = String(e.score || '');
+            const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
+
+            const initialScore = s1p1Map[e.file_name] !== undefined ? s1p1Map[e.file_name] : e.score;
+            const commentChanged = e.initial_comment && (e.initial_comment.trim() !== (e.comment || '').trim());
+            const scoreChanged = String(initialScore) !== String(e.score);
+            if (commentChanged || scoreChanged) hasChanges = true;
+            const imgInfo = resolveTaskImages(e.file_name, 1, teacher.SUBJ || 9);
+            return {
+                ...e,
+                aid,
+                realScore,
+                realNote,
+                teacherScore,
+                isScoreMatch,
+                initial_score: initialScore,
+                is_comment_changed: commentChanged,
+                is_score_changed: scoreChanged,
+                imagePath: imgInfo.actualImagePath,
+                fileExistsOnDisk: imgInfo.fileExistsOnDisk,
+                meyarImage: imgInfo.meyarImage,
+                questionImage: imgInfo.questionImage,
+                exam: e.exam || imgInfo.exam,
+                question: e.question || imgInfo.question
+            };
+        });
+
+        const s2p1Map = {};
+        const s2p1 = s2p1Raw.map(e => {
+            s2p1Map[e.file_name] = e.score;
+            const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
+            const enc = encoderNotes[aid] || {};
+            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
+            const realNote = enc.note || e.encoder_note || '';
+            const teacherScore = String(e.score || '');
+            const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
+            const imgInfo = resolveTaskImages(e.file_name, 2, teacher.SUBJ || 9);
+            return {
+                ...e,
+                aid,
+                realScore,
+                realNote,
+                teacherScore,
+                isScoreMatch,
+                imagePath: imgInfo.actualImagePath,
+                fileExistsOnDisk: imgInfo.fileExistsOnDisk,
+                meyarImage: imgInfo.meyarImage,
+                questionImage: imgInfo.questionImage,
+                exam: e.exam || imgInfo.exam,
+                question: e.question || imgInfo.question
+            };
+        });
+
+        const s2p2 = s2p2Raw.map(e => {
+            const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
+            const enc = encoderNotes[aid] || {};
+            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
+            const realNote = enc.note || e.encoder_note || '';
+            const teacherScore = String(e.score || '');
+            const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
+
+            const initialScore = s2p1Map[e.file_name] !== undefined ? s2p1Map[e.file_name] : e.score;
+            const commentChanged = e.initial_comment && (e.initial_comment.trim() !== (e.comment || '').trim());
+            const scoreChanged = String(initialScore) !== String(e.score);
+            if (commentChanged || scoreChanged) hasChanges = true;
+            const imgInfo = resolveTaskImages(e.file_name, 2, teacher.SUBJ || 9);
+            return {
+                ...e,
+                aid,
+                realScore,
+                realNote,
+                teacherScore,
+                isScoreMatch,
+                initial_score: initialScore,
+                is_comment_changed: commentChanged,
+                is_score_changed: scoreChanged,
+                imagePath: imgInfo.actualImagePath,
+                fileExistsOnDisk: imgInfo.fileExistsOnDisk,
+                meyarImage: imgInfo.meyarImage,
+                questionImage: imgInfo.questionImage,
+                exam: e.exam || imgInfo.exam,
+                question: e.question || imgInfo.question
+            };
+        });
+
+        response.json({
+            success: true,
+            teacher,
+            s1p1,
+            s1p2,
+            s2p1,
+            s2p2,
+            hasChanges
+        });
+    } catch (err) {
+        console.error('Müəllim detalları xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası.' });
+    }
+});
+
+// İmtahanın və ya fərdi müəllimin sıfırlanması
+app.post('/admin/api/reset', requireAdmin, async (request, response) => {
+    try {
+        const { target, fin } = request.body;
+
+        if (target === 'all') {
+            await db.query('DELETE FROM exam_evaluations');
+            await db.query('DELETE FROM exam_sessions');
+            await db.query('DELETE FROM exam_drafts');
+            await db.query('DELETE FROM logs');
+            await db.query(`
+                INSERT INTO exam_resets (marker_fin, reset_at)
+                VALUES ('__ALL__', CURRENT_TIMESTAMP)
+                ON DUPLICATE KEY UPDATE reset_at = CURRENT_TIMESTAMP
+            `);
+            console.log('Admin bütün imtahan nəticələrini və yadda saxlanılan tapşırıqları sıfırladı.');
+            return response.json({
+                success: true,
+                message: 'Bütün müəllimlərin imtahan nəticələri və yadda saxlanılan bütün tapşırıqları (qaralamalar) uğurla silindi və sıfırlandı!'
+            });
+        } else if (target === 'teacher' && fin) {
+            await db.query('DELETE FROM exam_evaluations WHERE marker_fin = ?', [fin]);
+            await db.query('DELETE FROM exam_sessions WHERE marker_fin = ?', [fin]);
+            await db.query('DELETE FROM exam_drafts WHERE marker_fin = ?', [fin]);
+            await db.query(`
+                INSERT INTO exam_resets (marker_fin, reset_at)
+                VALUES (?, CURRENT_TIMESTAMP)
+                ON DUPLICATE KEY UPDATE reset_at = CURRENT_TIMESTAMP
+            `, [fin]);
+            console.log(`Admin FİN: ${fin} olan müəllimin imtahanını və yadda saxlanılan tapşırıqlarını sıfırladı.`);
+            return response.json({
+                success: true,
+                message: `FİN: ${fin} olan müəllimin imtahan nəticələri və yadda saxlanılan bütün tapşırıqları (qaralamalar) uğurla silindi və sıfırlandı!`
+            });
+        } else {
+            return response.status(400).json({ success: false, message: 'Yanlış sıfırlama parametri.' });
+        }
+    } catch (err) {
+        console.error('Sıfırlama xətası:', err);
+        response.status(500).json({ success: false, message: 'Sıfırlama zamanı xəta baş verdi: ' + err.message });
+    }
+});
+// Mövcud etalon Excel faylını (encoder.xlsx) yükləmək üçün marşrut
+app.get('/admin/download-encoder', requireAdmin, (request, response) => {
+    const excelPath = path.join(__dirname, 'encoder.xlsx');
+    if (fsSync.existsSync(excelPath)) {
+        return response.download(excelPath, 'encoder_etalon.xlsx');
+    }
+    response.status(404).send('Etalon faylı (encoder.xlsx) tapılmadı.');
+});
+
+// Etalon balları və rəylərini Excel faylından daxil etmək və yeniləmək
+app.post('/admin/api/upload-encoder', requireAdmin, async (request, response) => {
+    try {
+        const { base64Data, fileName } = request.body;
+        if (!base64Data) {
+            return response.status(400).json({ success: false, message: 'Excel faylının məlumatı göndərilməyib.' });
+        }
+
+        const buffer = Buffer.from(base64Data, 'base64');
+        const wb = xlsx.read(buffer, { type: 'buffer' });
+        if (!wb || !wb.SheetNames || wb.SheetNames.length === 0) {
+            return response.status(400).json({ success: false, message: 'Excel faylının formatı düzgün deyil və ya heç bir vərəq tapılmadı.' });
+        }
+
+        // 1. Sistemdə mövcud olan şəkillərin xəritəsi (ANCAQ MÖVCUD ŞƏKİLLƏRƏ BAXILIR)
+        const existingMap = getExistingImageFilesMap();
+
+        const validUpdates = {}; // key: aid, value: { sheet, aid, pupilcode, subj, esasSual, result, note, imageFiles }
+        const skippedNoImage = [];
+        let totalScannedRows = 0;
+
+        for (const sheetName of wb.SheetNames) {
+            // Marker siyahısı olan vərəqləri (Sheet1) nəzərə almırıq
+            if (sheetName.toLowerCase() === 'sheet1' || sheetName.toLowerCase().includes('marker')) {
+                continue;
+            }
+            const sheet = wb.Sheets[sheetName];
+            if (!sheet) continue;
+            const rows = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+            if (!rows || rows.length < 2) continue;
+
+            // Sütunların başlıq indekslərini müəyyən edirik
+            let aidCol = 0, pupilCol = 1, subjCol = 2, qCol = 3, resCol = 4, noteCol = 5;
+            const headerRow = rows[0] || [];
+            headerRow.forEach((col, idx) => {
+                const c = String(col || '').toLowerCase().trim();
+                if (c.includes('aid')) aidCol = idx;
+                else if (c.includes('pupil') || c.includes('şagird')) pupilCol = idx;
+                else if (c.includes('subj') || c.includes('fənn')) subjCol = idx;
+                else if (c.includes('sual') || c.includes('question')) qCol = idx;
+                else if (c.includes('result') || c.includes('bal')) resCol = idx;
+                else if (c.includes('qeyd') || c.includes('rəy') || c.includes('note') || c.includes('comment')) noteCol = idx;
+            });
+
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || row[aidCol] === undefined || row[aidCol] === null || String(row[aidCol]).trim() === '') continue;
+                totalScannedRows++;
+                const aid = String(row[aidCol]).trim();
+
+                // Əsas şərt: YALNIZ DİSKDƏ ŞƏKLİ MÖVCUD OLAN TAPŞIRIQLAR NƏZƏRƏ ALINIR
+                if (!existingMap.has(aid)) {
+                    skippedNoImage.push({
+                        sheet: sheetName,
+                        row: i + 1,
+                        aid: aid,
+                        reason: 'Diskdə bu tapşırığa (AID) uyğun şəkil faylı mövcud deyil'
+                    });
+                    continue;
+                }
+
+                const resVal = (row[resCol] !== undefined && row[resCol] !== null) ? String(row[resCol]).trim() : '';
+                const noteVal = (row[noteCol] !== undefined && row[noteCol] !== null) ? String(row[noteCol]).trim() : '';
+
+                validUpdates[aid] = {
+                    sheet: sheetName,
+                    aid: aid,
+                    pupilcode: row[pupilCol] !== undefined ? row[pupilCol] : '',
+                    subj: row[subjCol] !== undefined ? row[subjCol] : 9,
+                    esasSual: row[qCol] !== undefined ? row[qCol] : '',
+                    result: resVal,
+                    note: noteVal,
+                    imageFiles: existingMap.get(aid).map(f => f.fileName)
+                };
+            }
+        }
+
+        const validCount = Object.keys(validUpdates).length;
+        if (validCount === 0) {
+            return response.json({
+                success: false,
+                message: 'Yüklənən faylda mövcud şəkillərə uyğun heç bir etalon tapşırıq tapılmadı. AID sütunundakı nömrələrin şəkillərin adı ilə uyğunluğundan əmin olun.',
+                stats: {
+                    totalScannedRows,
+                    matchedWithDiskImages: 0,
+                    skippedNoImage: skippedNoImage.length
+                },
+                skippedSample: skippedNoImage.slice(0, 10)
+            });
+        }
+
+        // 2. encoder.xlsx faylını diskdə yeniləyirik
+        const excelPath = path.join(__dirname, 'encoder.xlsx');
+        const backupPath = path.join(__dirname, 'encoder_backup.xlsx');
+
+        if (fsSync.existsSync(excelPath)) {
+            try {
+                fsSync.copyFileSync(excelPath, backupPath);
+            } catch (bErr) {
+                console.warn('Backup nüsxəsi yaradılarkən xəbərdarlıq:', bErr.message);
+            }
+        }
+
+        let targetWb;
+        if (fsSync.existsSync(excelPath)) {
+            targetWb = xlsx.readFile(excelPath);
+        } else {
+            targetWb = xlsx.utils.book_new();
+        }
+
+        const updatedInExcel = new Set();
+        for (const sheetName of targetWb.SheetNames) {
+            if (sheetName.toLowerCase() === 'sheet1') continue;
+            const sheet = targetWb.Sheets[sheetName];
+            if (!sheet) continue;
+            const sheetRows = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+            let sheetModified = false;
+
+            for (let i = 1; i < sheetRows.length; i++) {
+                const r = sheetRows[i];
+                if (!r || r[0] === undefined) continue;
+                const rAid = String(r[0]).trim();
+                if (validUpdates[rAid]) {
+                    const upd = validUpdates[rAid];
+                    r[4] = upd.result !== '' && !isNaN(Number(upd.result)) ? Number(upd.result) : upd.result;
+                    r[5] = upd.note;
+                    sheetModified = true;
+                    updatedInExcel.add(rAid);
+                }
+            }
+
+            if (sheetModified) {
+                targetWb.Sheets[sheetName] = xlsx.utils.aoa_to_sheet(sheetRows);
+            }
+        }
+
+        // Mövcud vərəqlərdə olmayan yeni valid AID-lər varsa, onları uyğun vərəqə əlavə edirik
+        for (const aid of Object.keys(validUpdates)) {
+            if (!updatedInExcel.has(aid)) {
+                const upd = validUpdates[aid];
+                let targetSheetName = upd.sheet || '214';
+                if (!targetWb.Sheets[targetSheetName]) {
+                    const newHeader = [['AID', 'Pupilcode', 'SubjN', 'EsasSual', 'Result', 'Qeyd']];
+                    targetWb.Sheets[targetSheetName] = xlsx.utils.aoa_to_sheet(newHeader);
+                    xlsx.utils.book_append_sheet(targetWb, targetWb.Sheets[targetSheetName], targetSheetName);
+                }
+                const sRows = xlsx.utils.sheet_to_json(targetWb.Sheets[targetSheetName], { header: 1 });
+                sRows.push([
+                    !isNaN(Number(upd.aid)) ? Number(upd.aid) : upd.aid,
+                    !isNaN(Number(upd.pupilcode)) ? Number(upd.pupilcode) : upd.pupilcode,
+                    !isNaN(Number(upd.subj)) ? Number(upd.subj) : upd.subj,
+                    !isNaN(Number(upd.esasSual)) ? Number(upd.esasSual) : upd.esasSual,
+                    upd.result !== '' && !isNaN(Number(upd.result)) ? Number(upd.result) : upd.result,
+                    upd.note
+                ]);
+                targetWb.Sheets[targetSheetName] = xlsx.utils.aoa_to_sheet(sRows);
+                updatedInExcel.add(aid);
+            }
+        }
+
+        xlsx.writeFile(targetWb, excelPath);
+
+        // Keşi dərhal yeniləyirik
+        encoderNotesCache = null;
+        getEncoderNotes();
+
+        // 3. MySQL exam_evaluations cədvəlində mövcud qiymətləndirmələri yeniləyirik
+        let dbRowsUpdated = 0;
+        for (const aid of Object.keys(validUpdates)) {
+            const item = validUpdates[aid];
+            const [res] = await db.query(
+                `UPDATE exam_evaluations 
+                 SET encoder_result = ?, encoder_note = ? 
+                 WHERE aid = ? OR file_name LIKE ?`,
+                [item.result, item.note, aid, `${aid}_%`]
+            );
+            dbRowsUpdated += (res.affectedRows || 0);
+        }
+
+        // 4. Aktiv qaralamalarda (exam_drafts) varsa onları da yeniləyirik
+        try {
+            const [drafts] = await db.query('SELECT id, draft_data FROM exam_drafts');
+            for (const draft of drafts) {
+                let draftData = draft.draft_data;
+                if (typeof draftData === 'string') {
+                    try { draftData = JSON.parse(draftData); } catch (e) {}
+                }
+                if (draftData && Array.isArray(draftData.tasks)) {
+                    let modified = false;
+                    for (const t of draftData.tasks) {
+                        const taskAid = String(t.oldname || t.aid || (t.file ? t.file.split('_')[0] : ''));
+                        if (validUpdates[taskAid]) {
+                            t.encoderResult = validUpdates[taskAid].result;
+                            t.encoderNote = validUpdates[taskAid].note;
+                            modified = true;
+                        }
+                    }
+                    if (modified) {
+                        await db.query('UPDATE exam_drafts SET draft_data = ? WHERE id = ?', [JSON.stringify(draftData), draft.id]);
+                    }
+                }
+            }
+        } catch (dErr) {
+            console.warn('Qaralamalar yenilənərkən xəbərdarlıq:', dErr.message);
+        }
+
+        console.log(`Admin etalon məlumatlarını yenilədi: ${validCount} tapşırıq qəbul edildi, ${skippedNoImage.length} şəkil tapılmadığı üçün ötürüldü, ${dbRowsUpdated} bazada qiymətləndirmə qeydi yeniləndi.`);
+
+        return response.json({
+            success: true,
+            message: `Etalon balları və rəyləri uğurla yeniləndi! Mövcud şəkillərə uyğun ${validCount} tapşırığın balı və rəyi qeydə alındı.`,
+            stats: {
+                totalScannedRows,
+                matchedWithDiskImages: validCount,
+                skippedNoImage: skippedNoImage.length,
+                dbRowsUpdated
+            },
+            updatedSample: Object.values(validUpdates).slice(0, 5),
+            skippedSample: skippedNoImage.slice(0, 10)
+        });
+
+    } catch (err) {
+        console.error('Etalon faylı yüklənərkən xəta:', err);
+        response.status(500).json({ success: false, message: 'Fayl emal edilərkən xəta baş verdi: ' + err.message });
+    }
+});
+
+const PORT = process.env.PORT || 8080;
+app.listen(PORT, () => {
+    console.log(`Server ${PORT} portunda işə salındı: http://localhost:${PORT}`);
+});

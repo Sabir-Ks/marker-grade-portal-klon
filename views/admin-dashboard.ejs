@@ -1,0 +1,2726 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin İdarəetmə Paneli | DİM Marker Nəzarət Portalı</title>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-hover: #1d4ed8;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --success: #16a34a;
+            --warning: #d97706;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --slate-50: #f8fafc;
+            --slate-100: #f1f5f9;
+            --slate-200: #e2e8f0;
+            --slate-300: #cbd5e1;
+            --slate-600: #475569;
+            --slate-700: #334155;
+            --slate-800: #1e293b;
+            --slate-900: #0f172a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f1f5f9;
+            color: var(--slate-800);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Navbar */
+        .navbar {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #ffffff;
+            padding: 14px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            background: #2563eb;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .brand-info h1 {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .brand-info p {
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .admin-badge {
+            background: rgba(255, 255, 255, 0.12);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-logout {
+            background: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .btn-logout:hover {
+            background: rgba(239, 68, 68, 0.3);
+            color: #ffffff;
+        }
+
+        /* Container */
+        .container {
+            max-width: 1360px;
+            margin: 24px auto;
+            padding: 0 20px;
+            width: 100%;
+            flex: 1;
+        }
+
+        /* Top Action Bar */
+        .top-action-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 22px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .page-title h2 {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--slate-900);
+        }
+
+        .page-title p {
+            font-size: 13.5px;
+            color: var(--slate-600);
+        }
+
+        .action-buttons {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .btn-reset-all {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 6px rgba(220, 38, 38, 0.3);
+            transition: all 0.2s;
+        }
+
+        .btn-reset-all:hover {
+            background: #b91c1c;
+            box-shadow: 0 4px 10px rgba(220, 38, 38, 0.4);
+        }
+
+        .btn-export-excel {
+            background: #16a34a;
+            color: #ffffff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25);
+            transition: all 0.2s;
+        }
+
+        .btn-export-excel:hover {
+            background: #15803d;
+            box-shadow: 0 4px 10px rgba(22, 163, 74, 0.35);
+            color: #ffffff;
+        }
+
+        .btn-nav-upload {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #ffffff;
+            border: 1px solid #34d399;
+            padding: 7px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+            transition: all 0.2s ease;
+        }
+        .btn-nav-upload:hover {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(16, 185, 129, 0.45);
+        }
+
+        .btn-upload-excel {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            color: #ffffff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3);
+            transition: all 0.2s ease;
+        }
+        .btn-upload-excel:hover {
+            background: linear-gradient(135deg, #047857 0%, #064e3b 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(5, 150, 105, 0.4);
+        }
+
+        /* Upload Modal Xüsusi Stilləri */
+        .upload-guide-card {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid #059669;
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+        }
+        .guide-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .guide-list {
+            margin: 0;
+            padding-left: 20px;
+            font-size: 13px;
+            color: #334155;
+            line-height: 1.6;
+        }
+        .guide-list code {
+            background: #e2e8f0;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #0f172a;
+        }
+        .btn-sample-download {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #ffffff;
+            color: #059669;
+            border: 1.5px solid #059669;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .btn-sample-download:hover {
+            background: #ecfdf5;
+            color: #047857;
+        }
+        .upload-dropzone {
+            border: 2px dashed #94a3b8;
+            border-radius: 12px;
+            background: #f8fafc;
+            padding: 28px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .upload-dropzone:hover, .upload-dropzone.dragover {
+            border-color: #059669;
+            background: #ecfdf5;
+        }
+        .dropzone-icon {
+            font-size: 38px;
+            margin-bottom: 8px;
+        }
+        .dropzone-text {
+            font-size: 14px;
+            color: #334155;
+            margin-bottom: 4px;
+        }
+        .dropzone-hint {
+            font-size: 12px;
+            color: #64748b;
+        }
+        .selected-file-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            padding: 10px 14px;
+            border-radius: 8px;
+        }
+        .btn-submit-upload {
+            background: #059669;
+            color: #ffffff;
+            border: none;
+            padding: 9px 20px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .btn-submit-upload:hover:not(:disabled) {
+            background: #047857;
+        }
+        .btn-submit-upload:disabled {
+            background: #cbd5e1;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+        .btn-cancel {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-cancel:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .upload-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .upload-stat-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 12px;
+            text-align: center;
+        }
+        .upload-stat-num {
+            font-size: 20px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .upload-stat-num.success {
+            color: #16a34a;
+        }
+        .upload-stat-num.warning {
+            color: #d97706;
+        }
+        .upload-stat-label {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid #93c5fd;
+            border-top-color: #2563eb;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Stat Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: #ffffff;
+            border: 1px solid var(--slate-200);
+            border-radius: 12px;
+            padding: 18px 20px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .stat-card.highlight {
+            border-color: #f59e0b;
+            background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.15);
+        }
+
+        .stat-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--slate-600);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stat-value {
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--slate-900);
+        }
+
+        .stat-desc {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        /* Table Card */
+        .table-card {
+            background: #ffffff;
+            border: 1px solid var(--slate-200);
+            border-radius: 14px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            margin-bottom: 30px;
+        }
+
+        .table-header-tools {
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--slate-200);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8fafc;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .search-input {
+            padding: 9px 14px;
+            border: 1.5px solid var(--slate-300);
+            border-radius: 8px;
+            font-size: 13.5px;
+            width: 280px;
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: #2563eb;
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13.5px;
+        }
+
+        th {
+            background: #f8fafc;
+            color: var(--slate-700);
+            font-weight: 700;
+            padding: 12px 18px;
+            border-bottom: 1.5px solid var(--slate-200);
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--slate-200);
+            vertical-align: middle;
+        }
+
+        tr:hover td {
+            background: #f8fafc;
+        }
+
+        /* Badges */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .badge-success {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .badge-pending {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        .badge-changed {
+            background: #fef3c7;
+            color: #b45309;
+            border: 1px solid #fcd34d;
+            font-weight: 700;
+            animation: pulseWarning 2s infinite;
+        }
+
+        @keyframes pulseWarning {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.85; }
+        }
+
+        /* Action Buttons */
+        .btn-action-view {
+            background: #1e3a8a;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-action-view:hover {
+            background: #1d4ed8;
+        }
+
+        .btn-action-reset {
+            background: #ffffff;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 6px;
+        }
+
+        .btn-action-reset:hover {
+            background: #fee2e2;
+        }
+
+        /* Əsas Cədvəl Tab Navigasiyası */
+        .main-tabs-nav {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            border-bottom: 2px solid var(--slate-200);
+            padding-bottom: 2px;
+        }
+
+        .main-tab-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 22px;
+            background: #ffffff;
+            border: 1.5px solid var(--slate-200);
+            border-bottom: none;
+            border-radius: 10px 10px 0 0;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--slate-600);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.02);
+            outline: none;
+        }
+
+        .main-tab-btn:hover {
+            background: #f8fafc;
+            color: var(--slate-900);
+        }
+
+        .main-tab-btn.active {
+            background: #1e3a8a;
+            color: #ffffff;
+            border-color: #1e3a8a;
+            box-shadow: 0 4px 12px rgba(30, 58, 138, 0.2);
+        }
+
+        .main-tab-btn .tab-badge {
+            background: var(--slate-200);
+            color: var(--slate-700);
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 12px;
+        }
+
+        .main-tab-btn.active .tab-badge {
+            background: rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+        }
+
+        .main-tab-btn .tab-badge.highlight {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .main-tab-btn.active .tab-badge.highlight {
+            background: #f59e0b;
+            color: #ffffff;
+        }
+
+        /* Cavablar Cədvəlinin Filtr Paneli */
+        .answers-filter-bar {
+            padding: 12px 20px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--slate-200);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .answers-filter-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .btn-filter-chip {
+            background: #ffffff;
+            border: 1px solid var(--slate-300);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--slate-600);
+            cursor: pointer;
+            transition: all 0.15s;
+            outline: none;
+        }
+
+        .btn-filter-chip:hover {
+            background: #f1f5f9;
+            color: var(--slate-900);
+        }
+
+        .btn-filter-chip.active {
+            background: #1e3a8a;
+            color: #ffffff;
+            border-color: #1e3a8a;
+        }
+
+        .btn-filter-chip.toggle-warn.active {
+            background: #f59e0b;
+            color: #ffffff;
+            border-color: #d97706;
+        }
+
+        .btn-filter-chip.toggle-danger.active {
+            background: #dc2626;
+            color: #ffffff;
+            border-color: #b91c1c;
+        }
+
+        /* Dəqiqlik Nisbəti Pill (məs: 4/5) */
+        .accuracy-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-weight: 800;
+            font-size: 13px;
+            letter-spacing: 0.3px;
+        }
+
+        .accuracy-pill.perfect {
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #86efac;
+        }
+
+        .accuracy-pill.good {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+
+        .accuracy-pill.warning {
+            background: #fef3c7;
+            color: #b45309;
+            border: 1px solid #fde68a;
+        }
+
+        .accuracy-pill.danger {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+        }
+
+        .accuracy-sub {
+            font-size: 11px;
+            color: var(--slate-600);
+            margin-top: 3px;
+        }
+
+        .stage-tag-badge {
+            display: inline-block;
+            font-size: 11.5px;
+            font-weight: 700;
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 3px 8px;
+            border-radius: 6px;
+            border: 1px solid #bae6fd;
+        }
+
+        /* Açılıb-bağlanan Sətir və Tapşırıqlar Cədvəli */
+        .session-details-tr td {
+            padding: 0 !important;
+            background: #f8fafc;
+            border-bottom: 2px solid var(--slate-300);
+        }
+
+        .session-details-card {
+            padding: 16px 20px;
+            background: #ffffff;
+            border: 1px solid var(--slate-200);
+            border-radius: 10px;
+            margin: 12px 16px 16px 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+        }
+
+        .session-details-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--slate-200);
+        }
+
+        .subtable-tasks {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .subtable-tasks th {
+            background: #f1f5f9;
+            font-weight: 700;
+            padding: 9px 12px;
+            border-bottom: 1.5px solid var(--slate-300);
+            color: var(--slate-700);
+            white-space: nowrap;
+        }
+
+        .subtable-tasks td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: top;
+        }
+
+        .subtable-tasks tr:last-child td {
+            border-bottom: none;
+        }
+
+        .score-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 6px;
+            min-width: 55px;
+        }
+
+        .score-box.marker {
+            background: #eff6ff;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+
+        .score-box.real {
+            background: #f0fdf4;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+
+        .tag-correct {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #86efac;
+            padding: 4px 9px;
+            border-radius: 12px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .tag-wrong {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+            padding: 4px 9px;
+            border-radius: 12px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .review-diff-container {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .diff-block {
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: #f8fafc;
+            border: 1px solid var(--slate-200);
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+
+        .diff-block.initial {
+            background: #f8fafc;
+            border-left: 3.5px solid #64748b;
+        }
+
+        .diff-block.updated {
+            background: #fffbeb;
+            border: 1px solid #fef08a;
+            border-left: 3.5px solid #f59e0b;
+        }
+
+        .diff-block.etalon {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 3.5px solid #16a34a;
+        }
+
+        .diff-title {
+            font-weight: 700;
+            display: block;
+            margin-bottom: 3px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .diff-block.initial .diff-title { color: #475569; }
+        .diff-block.updated .diff-title { color: #b45309; }
+        .diff-block.etalon .diff-title { color: #15803d; }
+
+        .btn-toggle-subtable {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            outline: none;
+        }
+
+        .btn-toggle-subtable:hover {
+            background: #dbeafe;
+            border-color: #93c5fd;
+        }
+
+        .btn-toggle-subtable.open {
+            background: #1e3a8a;
+            color: #ffffff;
+            border-color: #1e3a8a;
+        }
+
+        /* Details Modal (Müəllimin Rəy və Balları) */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-dialog {
+            background: #ffffff;
+            border-radius: 16px;
+            max-width: 1000px;
+            width: 100%;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+        }
+
+        .modal-header {
+            background: #0f172a;
+            color: #ffffff;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            font-size: 17px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        .modal-close:hover {
+            color: white;
+        }
+
+        .modal-body {
+            padding: 24px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .teacher-info-banner {
+            background: #f8fafc;
+            border: 1px solid var(--slate-200);
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin-bottom: 22px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .modal-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--slate-200);
+            padding-bottom: 8px;
+        }
+
+        .modal-tab-btn {
+            padding: 8px 16px;
+            border: 1px solid var(--slate-300);
+            background: #f8fafc;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            color: var(--slate-700);
+        }
+
+        .modal-tab-btn.active {
+            background: #1e3a8a;
+            color: white;
+            border-color: #1e3a8a;
+        }
+
+        /* Tapşırıq Kartı */
+        .task-eval-card {
+            border: 1px solid var(--slate-200);
+            border-radius: 10px;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+            background: #ffffff;
+            transition: all 0.2s;
+        }
+
+        /* 1-ci MƏRHƏLƏNİN 2-ci HİSSƏSİNDƏ RƏY DƏYİŞİB-SƏ XÜSUSİ VURĞULANAN KART */
+        .task-eval-card.is-changed {
+            background: #fffbeb !important;
+            border: 2px solid #f59e0b !important;
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.18) !important;
+        }
+
+        .task-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .task-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--slate-900);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .change-alert-pill {
+            background: #ea580c;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .no-change-pill {
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 12px;
+        }
+
+        /* Müqayisəli Rəy Bölməsi */
+        .diff-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .diff-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .diff-box {
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .diff-box.initial {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+        }
+
+        .diff-box.updated {
+            background: #fef08a;
+            border: 1.5px solid #eab308;
+            color: #713f12;
+            font-weight: 500;
+        }
+
+        .diff-box-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .diff-box.initial .diff-box-label {
+            color: #475569;
+        }
+
+        .diff-box.updated .diff-box-label {
+            color: #854d0e;
+        }
+
+        .etalon-box-mini {
+            margin-top: 10px;
+            background: #fdfbf7;
+            border: 1px dashed #fdba74;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 12.5px;
+            color: #7c2d12;
+        }
+
+        /* Admin Şəkil Baxış Düyməsi */
+        .btn-view-image {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            background: #eff6ff;
+            color: #2563eb;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+            text-decoration: none;
+        }
+        .btn-view-image:hover {
+            background: #dbeafe;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.15);
+        }
+
+        /* Şəkil Modalı Xüsusi Stilləri */
+        .modal-image-dialog {
+            max-width: 1100px;
+            width: 95vw;
+            height: 92vh;
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-badge-meta {
+            background: #334155;
+            color: #f1f5f9;
+            font-size: 12px;
+            font-weight: 500;
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-left: 8px;
+        }
+        .btn-open-external {
+            background: rgba(255, 255, 255, 0.15);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-open-external:hover {
+            background: rgba(255, 255, 255, 0.28);
+            color: #ffffff;
+        }
+        .image-modal-tabs {
+            display: flex;
+            background: #f1f5f9;
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--slate-200);
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .img-type-tab {
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            transition: all 0.15s;
+        }
+        .img-type-tab:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .img-type-tab.active {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #2563eb;
+            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);
+        }
+        .image-modal-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 16px;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--slate-200);
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .img-tools-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .img-tool-btn {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .img-tool-btn:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .zoom-level-text {
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+            margin-left: 6px;
+            min-width: 42px;
+        }
+        .img-tools-info {
+            font-size: 12.5px;
+            color: #64748b;
+            font-weight: 500;
+        }
+        .modal-image-body {
+            display: flex;
+            flex-direction: column;
+            padding: 0 !important;
+            overflow: hidden !important;
+            flex: 1;
+            background: #0f172a;
+        }
+        .admin-image-stage-wrap {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            position: relative;
+            background-color: #1e293b;
+            background-image: radial-gradient(#334155 1px, transparent 1px);
+            background-size: 20px 20px;
+            min-height: 380px;
+        }
+        .admin-image-stage {
+            display: inline-block;
+            transform-origin: center center;
+            transition: transform 0.05s ease-out;
+            user-select: none;
+        }
+        .admin-full-img {
+            max-width: 85vw;
+            max-height: 55vh;
+            object-fit: contain;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            border-radius: 4px;
+            display: block;
+            pointer-events: none;
+        }
+        .admin-image-bottom-details {
+            background: #ffffff;
+            border-top: 1px solid var(--slate-200);
+            padding: 12px 18px;
+            max-height: 25vh;
+            overflow-y: auto;
+        }
+        .admin-img-scores-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            flex-wrap: wrap;
+        }
+        .admin-img-comments-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        @media (max-width: 768px) {
+            .admin-img-comments-row {
+                grid-template-columns: 1fr;
+            }
+        }
+        .admin-comment-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 12.5px;
+            color: #334155;
+            line-height: 1.45;
+        }
+        .admin-comment-card.etalon {
+            background: #fdfbf7;
+            border: 1px dashed #fdba74;
+            color: #7c2d12;
+        }
+
+        /* Footer */
+        .footer {
+            background: #ffffff;
+            border-top: 1px solid var(--slate-200);
+            padding: 16px;
+            text-align: center;
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="brand">
+            <div class="brand-icon">🛡️</div>
+            <div class="brand-info">
+                <h1>Dövlət İmtahan Mərkəzi</h1>
+                <p>Marker Nəzarət və Qiymətləndirmə Admin Paneli</p>
+            </div>
+        </div>
+
+        <div class="nav-actions">
+            <button type="button" class="btn-nav-upload" onclick="openUploadEncoderModal()" title="Etalon balları və rəyləri Excel (.xlsx) ilə yenilə">
+                <span>📊</span> Etalon Qeydləri Yenilə (.xlsx)
+            </button>
+            <div class="admin-badge">
+                <span>👤 Administrator:</span>
+                <strong><%= adminUser %></strong>
+            </div>
+            <a href="/admin/logout" class="btn-logout">Çıxış</a>
+        </div>
+    </nav>
+
+    <div class="container">
+
+        <!-- Top Action Bar -->
+        <div class="top-action-bar">
+            <div class="page-title">
+                <h2>Müəllim Nəticələri və Rəy İzləmə</h2>
+                <p>Bütün mərhələlər üzrə balların, rəylərin və 2-ci hissədə edilmiş dəyişikliklərin analizi</p>
+            </div>
+
+            <div class="action-buttons">
+                <button type="button" class="btn-upload-excel" onclick="openUploadEncoderModal()" title="Etalon balları və rəyləri Excel (.xlsx) ilə yenilə">
+                    <span>📊</span> Etalon Qeydləri Yenilə (.xlsx)
+                </button>
+                <a href="/admin/export-excel" class="btn-export-excel" title="Bütün ballar cədvəlini və müqayisələri Excel faylı kimi yüklə">
+                    <span>📥</span> Excel-ə Saxla (.xlsx)
+                </a>
+                <button type="button" class="btn-reset-all" onclick="confirmResetAll()">
+                    <span>⚠️ Bütün İmtahanı Sıfırla (Reset All)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Statistika Kartları -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-title">👥 Qeydiyyatda Olan Müəllimlər</span>
+                <span class="stat-value"><%= totalTeachers %></span>
+                <span class="stat-desc">markers14 cədvəlində</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">📝 Mərhələ 1 (Hissə 1)</span>
+                <span class="stat-value"><%= s1p1Count %></span>
+                <span class="stat-desc">Tamamlayan müəllim</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">🔍 Mərhələ 1 (Hissə 2)</span>
+                <span class="stat-value"><%= s1p2Count %></span>
+                <span class="stat-desc">Müqayisəni bitirən</span>
+            </div>
+
+            <!-- XÜSUSİ VURĞULANAN STATİSTİKA: RƏY DƏYİŞƏNLƏR -->
+            <div class="stat-card highlight">
+                <span class="stat-title" style="color: #b45309;">✏️ 2-ci Hissədə Rəy Dəyişənlər</span>
+                <span class="stat-value" style="color: #b45309;"><%= changedReviewsCount %></span>
+                <span class="stat-desc">Rəy və ya balda düzəliş edib</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">🎯 Mərhələ 2 (Hissə 1)</span>
+                <span class="stat-value"><%= s2p1Count %></span>
+                <span class="stat-desc">Tamamlayan müəllim</span>
+            </div>
+
+            <div class="stat-card">
+                <span class="stat-title">🎯 Mərhələ 2 (Hissə 2)</span>
+                <span class="stat-value"><%= typeof s2p2Count !== 'undefined' ? s2p2Count : 0 %></span>
+                <span class="stat-desc">Təkrar yoxlamanı bitirən</span>
+            </div>
+
+            <div class="stat-card" style="border-top-color: #8b5cf6;">
+                <span class="stat-title" style="color: #6d28d9;">💾 Qaralaması Olanlar</span>
+                <span class="stat-value" style="color: #6d28d9;"><%= typeof totalDraftsCount !== 'undefined' ? totalDraftsCount : 0 %></span>
+                <span class="stat-desc">Yadda saxlanmış tapşırıqlar</span>
+            </div>
+        </div>
+
+        <!-- Əsas Cədvəl Tab Navigasiyası -->
+        <div class="main-tabs-nav">
+            <button type="button" class="main-tab-btn active" id="tabNavTeachers" onclick="switchMainTab('teachers')">
+                <span>👥</span> Müəllimlərin İmtahan Statusu
+                <span class="tab-badge"><%= teachers.length %></span>
+            </button>
+            <button type="button" class="main-tab-btn" id="tabNavAnswers" onclick="switchMainTab('answers')">
+                <span>📊</span> Cavablar və Etalon Qiymətləndirməsi
+                <span class="tab-badge highlight"><%= answersSessions.length %></span>
+            </button>
+        </div>
+
+        <!-- TAB 1: Müəllimlərin Cədvəli -->
+        <div class="table-card" id="mainTabContentTeachers">
+            <div class="table-header-tools">
+                <div>
+                    <strong style="font-size: 15px; color: #0f172a;">Müəllimlərin İmtahan Statusu Siyahısı</strong>
+                    <span style="font-size: 12px; color: #64748b; margin-left: 8px;">(Cəmi: <%= teachers.length %> nəfər)</span>
+                </div>
+
+                <div>
+                    <input type="text" id="teacherSearch" class="search-input" placeholder="FİN və ya Ad Soyad ilə axtar..." onkeyup="filterTeachers()">
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table id="teachersTable">
+                    <thead>
+                        <tr>
+                            <th>FİN</th>
+                            <th>Müəllimin S.A.A.</th>
+                            <th>Fənn</th>
+                            <th>Mərhələ 1 (Hissə 1)</th>
+                            <th>Mərhələ 1 (Hissə 2)</th>
+                            <th>Mərhələ 2 (Hissə 1)</th>
+                            <th>Mərhələ 2 (Hissə 2)</th>
+                            <th style="text-align: right;">Əməliyyatlar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% teachers.forEach(t => { %>
+                            <tr id="row-<%= t.FIN %>">
+                                <td><strong style="font-family: monospace; color: #1e3a8a;"><%= t.FIN %></strong></td>
+                                <td><strong><%= t.SAA %></strong></td>
+                                <td><%= t.SUBJ_NAME %></td>
+
+                                <!-- S1P1 -->
+                                <td>
+                                    <% if (t.s1p1) { %>
+                                        <span class="badge badge-success">✓ Tamamlandı</span>
+                                    <% } else if (t.draft_s1p1) { %>
+                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>
+                                    <% } else { %>
+                                        <span class="badge badge-pending">Gözləyir</span>
+                                    <% } %>
+                                </td>
+
+                                <!-- S1P2 (Dəyişiklik varsa fərqli rəngdə!) -->
+                                <td>
+                                    <% if (t.s1p2) { %>
+                                        <% if (t.hasChangesInPart2) { %>
+                                            <span class="badge badge-changed" title="Müəllim 1-ci hissədəki rəy və ya balında düzəliş edib">
+                                                ✏️ Dəyişiklik edilib (<%= t.changedCount %> sual)
+                                            </span>
+                                        <% } else { %>
+                                            <span class="badge badge-success">✓ Dəyişdirilməyib</span>
+                                        <% } %>
+                                    <% } else if (t.draft_s1p2) { %>
+                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>
+                                    <% } else { %>
+                                        <span class="badge badge-pending">Gözləyir</span>
+                                    <% } %>
+                                </td>
+
+                                <!-- S2P1 -->
+                                <td>
+                                    <% if (t.s2p1) { %>
+                                        <span class="badge badge-success">✓ Tamamlandı</span>
+                                    <% } else if (t.draft_s2p1) { %>
+                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>
+                                    <% } else { %>
+                                        <span class="badge badge-pending">Gözləyir</span>
+                                    <% } %>
+                                </td>
+
+                                <!-- S2P2 -->
+                                <td>
+                                    <% if (t.s2p2) { %>
+                                        <span class="badge badge-success">✓ Tamamlandı</span>
+                                    <% } else if (t.draft_s2p2) { %>
+                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>
+                                    <% } else { %>
+                                        <span class="badge badge-pending">Gözləyir</span>
+                                    <% } %>
+                                </td>
+
+                                <!-- Actions -->
+                                <td style="text-align: right; white-space: nowrap;">
+                                    <% if (t.s1p1 || t.s1p2 || t.s2p1 || t.s2p2 || t.hasDraft) { %>
+                                        <% if (t.s1p1 || t.s1p2 || t.s2p1 || t.s2p2) { %>
+                                            <button type="button" class="btn-action-view" onclick="viewTeacherDetails('<%= t.FIN %>')">
+                                                👁️ Ətraflı Bax
+                                            </button>
+                                        <% } %>
+                                        <button type="button" class="btn-action-reset" onclick="confirmResetTeacher('<%= t.FIN %>', '<%= t.SAA %>')">
+                                            Sıfırla
+                                        </button>
+                                    <% } else { %>
+                                        <span style="font-size: 12px; color: #94a3b8;">Hələ başlamayıb</span>
+                                    <% } %>
+                                </td>
+                            </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 2: Cavablar və Etalon Nəticələri Cədvəli -->
+        <div class="table-card" id="mainTabContentAnswers" style="display: none;">
+            <div class="table-header-tools">
+                <div>
+                    <strong style="font-size: 15px; color: #0f172a;">Cavabların Etalonla (encoder.xlsx) Müqayisəsi və Qiymətləndirilməsi</strong>
+                    <span style="font-size: 12px; color: #64748b; margin-left: 8px;">(Cəmi: <%= answersSessions.length %> sessiya)</span>
+                </div>
+
+                <div>
+                    <input type="text" id="answersSearch" class="search-input" placeholder="Müəllim S.A.A. və ya FİN ilə axtar..." onkeyup="filterAnswers()">
+                </div>
+            </div>
+
+            <!-- Filtr Paneli -->
+            <div class="answers-filter-bar">
+                <div class="answers-filter-group">
+                    <span style="font-size: 12px; font-weight: 700; color: #475569;">Mərhələ:</span>
+                    <button type="button" class="btn-filter-chip active" id="chipStageAll" onclick="setAnswersStageFilter('all')">Hamısı</button>
+                    <button type="button" class="btn-filter-chip" id="chipStageS1P1" onclick="setAnswersStageFilter('1_1')">1-ci Mərhələ: 1-ci Hissə (İlkin)</button>
+                    <button type="button" class="btn-filter-chip" id="chipStageS1P2" onclick="setAnswersStageFilter('1_2')">1-ci Mərhələ: 2-ci Hissə (Müqayisə)</button>
+                    <button type="button" class="btn-filter-chip" id="chipStageS2P1" onclick="setAnswersStageFilter('2_1')">2-ci Mərhələ: 1-ci Hissə (25 sual)</button>
+                    <button type="button" class="btn-filter-chip" id="chipStageS2P2" onclick="setAnswersStageFilter('2_2')">2-ci Mərhələ: 2-ci Hissə (Təkrar)</button>
+                </div>
+
+                <div class="answers-filter-group">
+                    <button type="button" class="btn-filter-chip toggle-warn" id="chipToggleChanged" onclick="toggleAnswersFilter('onlyChanged')">
+                        ✏️ Yalnız Rəyi Dəyişənlər
+                    </button>
+                    <button type="button" class="btn-filter-chip toggle-danger" id="chipToggleMismatch" onclick="toggleAnswersFilter('onlyMismatch')">
+                        ❌ Yalnız Səhvi Olanlar
+                    </button>
+                    <button type="button" class="btn-filter-chip" onclick="toggleAllSessionDetails(true)" title="Bütün sualların siyahısını aç">
+                        ▼ Hamısını Aç
+                    </button>
+                    <button type="button" class="btn-filter-chip" onclick="toggleAllSessionDetails(false)" title="Bütün sualları yığ">
+                        ▲ Hamısını Bağla
+                    </button>
+                    <button type="button" class="btn-filter-chip" onclick="exportAnswersToExcel()" style="background: #f0fdf4; color: #15803d; border-color: #86efac; font-weight: 700;" title="Cari filtr üzrə Excel (.xlsx) yüklə">
+                        📥 Excel-ə Saxla
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <% if (answersSessions.length === 0) { %>
+                    <div style="padding: 40px; text-align: center; color: #64748b;">
+                        Hələlik heç bir müəllim imtahanı tamamlamayıb.
+                    </div>
+                <% } else { %>
+                    <table id="answersTable">
+                        <thead>
+                            <tr>
+                                <th style="width: 45px;">№</th>
+                                <th>Müəllimin S.A.A.</th>
+                                <th>FİN</th>
+                                <th>Mərhələ / Hissə</th>
+                                <th>Daxil Edilən / Əsl Cavab (Qiymətləndirmə)</th>
+                                <th>2-ci Hissədə Rəy Dəyişikliyi</th>
+                                <th>Tarix</th>
+                                <th style="text-align: right;">Əməliyyat</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% answersSessions.forEach((s, sIdx) => { 
+                                let pillClass = 'good';
+                                if (s.accuracyPct === 100) pillClass = 'perfect';
+                                else if (s.accuracyPct >= 80) pillClass = 'good';
+                                else if (s.accuracyPct >= 50) pillClass = 'warning';
+                                else pillClass = 'danger';
+                            %>
+                                <tr class="answer-session-row" 
+                                    id="session-row-<%= s.sessionId %>"
+                                    data-stage="<%= s.stage %>_<%= s.part %>"
+                                    data-changed="<%= s.changedReviewsCount > 0 ? 'true' : 'false' %>"
+                                    data-mismatch="<%= s.correctCount < s.totalTasks ? 'true' : 'false' %>"
+                                    data-search="<%= (s.saa + ' ' + s.fin).toLowerCase() %>">
+                                    <td><%= sIdx + 1 %></td>
+                                    <td><strong><%= s.saa %></strong></td>
+                                    <td><strong style="font-family: monospace; color: #1e3a8a;"><%= s.fin %></strong></td>
+                                    <td>
+                                        <span class="stage-tag-badge">
+                                            <%= s.stageLabel %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="accuracy-pill <%= pillClass %>">
+                                            <span><%= s.ratioStr %></span>
+                                            <span>(<%= s.accuracyPct %>%)</span>
+                                        </div>
+                                        <div class="accuracy-sub">
+                                            ✓ <%= s.correctCount %> doğru / ✗ <%= s.totalTasks - s.correctCount %> fərqli
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <% if (s.part === 2) { %>
+                                            <% if (s.changedReviewsCount > 0 || s.changedScoresCount > 0) { %>
+                                                <span class="badge badge-changed" title="Bu sessiyada <%= s.changedReviewsCount %> sual üzrə rəy, <%= s.changedScoresCount %> bal dəyişdirilib">
+                                                    ✏️ <%= s.changedReviewsCount %> rəy, <%= s.changedScoresCount %> bal dəyişib
+                                                </span>
+                                            <% } else { %>
+                                                <span class="badge badge-success">✓ Dəyişdirilməyib</span>
+                                            <% } %>
+                                        <% } else { %>
+                                            <span style="color: #94a3b8; font-size: 12px;">—</span>
+                                        <% } %>
+                                    </td>
+                                    <td style="font-size: 12px; color: #64748b; white-space: nowrap;">
+                                        <%= new Date(s.createdAt).toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+                                    </td>
+                                    <td style="text-align: right; white-space: nowrap;">
+                                        <button type="button" class="btn-toggle-subtable" id="btn-toggle-<%= s.sessionId %>" onclick="toggleSessionDetails(<%= s.sessionId %>)">
+                                            👁️ Cavablar (<%= s.totalTasks %>) <span class="arrow-indicator">▼</span>
+                                        </button>
+                                    </td>
+                                </tr>
+
+                                <!-- Açılan Tapşırıq Detalları Sətri -->
+                                <tr id="details-row-<%= s.sessionId %>" class="session-details-tr" style="display: none;">
+                                    <td colspan="8">
+                                        <div class="session-details-card">
+                                            <div class="session-details-header">
+                                                <div>
+                                                    <strong style="font-size: 14px; color: #1e293b;">
+                                                        📋 <%= s.saa %> (FİN: <%= s.fin %>) — <%= s.stageLabel %> Üzrə Bütün Tapşırıqların Detalları
+                                                    </strong>
+                                                </div>
+                                                <div style="font-size: 12.5px;">
+                                                    Etalon Dəqiqlik Qiymətləndirməsi: <strong style="color: #1e3a8a; font-size: 13.5px;"><%= s.ratioStr %> (<%= s.accuracyPct %>%)</strong>
+                                                </div>
+                                            </div>
+
+                                            <table class="subtable-tasks">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width: 65px;">№</th>
+                                                        <th style="width: 230px;">Yazı İşi / Fayl</th>
+                                                        <th style="width: 105px;">Daxil Edilən Bal</th>
+                                                        <th style="width: 105px;">Excel Əsl Balı</th>
+                                                        <th style="width: 165px;">Qiymətləndirmə</th>
+                                                        <th>Rəylər və Dəyişikliklər (Excel Etalon ilə yanaşı)</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <% s.evaluations.forEach((e, qIdx) => { %>
+                                                        <tr>
+                                                            <td><strong>Sual <%= qIdx + 1 %></strong></td>
+                                                            <td>
+                                                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                                                    <div>
+                                                                        <div style="font-weight: 700; color: #0f172a;"><%= e.file_name %></div>
+                                                                        <div style="font-size: 11px; color: #64748b;">İmtahan: <%= e.exam || '-' %>, Sual №: <%= e.question || '-' %></div>
+                                                                    </div>
+                                                                    <button type="button" 
+                                                                            class="btn-view-image" 
+                                                                            onclick="openAdminImageModal('<%= e.imagePath || "" %>', '<%= e.questionImage || "" %>', '<%= e.meyarImage || "" %>', 'Sual <%= qIdx + 1 %>: <%= e.file_name %>', 'İmtahan: <%= e.exam || "-" %> | Sual №: <%= e.question || "-" %>', '<%= e.teacherScore %>', '<%= e.realScore %>', '<%= e.comment ? encodeURIComponent(e.comment) : "" %>', '<%= e.realNote ? encodeURIComponent(e.realNote) : "" %>', '<%= s.stage %>')" 
+                                                                            title="Tələbənin yazı işinə, suala və meyara bax">
+                                                                        <span>🖼️</span> Bax
+                                                                    </button>
+                                                                </div>
+                                                            </td>
+                                                            <td>
+                                                                <div class="score-box marker"><%= (e.teacherScore !== '' && e.teacherScore !== null) ? e.teacherScore + ' bal' : 'Seçilməyib' %></div>
+                                                            </td>
+                                                            <td>
+                                                                <div class="score-box real"><%= (e.realScore !== '' && e.realScore !== null) ? e.realScore + ' bal' : '-' %></div>
+                                                            </td>
+                                                            <td>
+                                                                <% if (e.isScoreMatch) { %>
+                                                                    <span class="tag-correct">✓ Düzgündür (Eynidir)</span>
+                                                                <% } else { %>
+                                                                    <span class="tag-wrong">✗ Fərqlidir (Əsl: <%= e.realScore %>, Daxil: <%= e.teacherScore || '0' %>)</span>
+                                                                <% } %>
+                                                            </td>
+                                                            <td>
+                                                                <div class="review-diff-container">
+                                                                    <% if (s.stage === 1 && s.part === 2) { %>
+                                                                        <div class="diff-block initial">
+                                                                            <span class="diff-title">1-ci Hissədəki İlkin Rəy:</span>
+                                                                            <div><%= e.initialComment || '<i>Rəy yazılmayıb</i>' %></div>
+                                                                        </div>
+                                                                        <div class="diff-block <%= e.isCommentChanged ? 'updated' : 'initial' %>">
+                                                                            <span class="diff-title"><%= e.isCommentChanged ? '✏️ 2-ci Hissədə Redaktə Edilmiş Rəy:' : '2-ci Hissədəki Rəy (Dəyişdirilməyib):' %></span>
+                                                                            <div><%= e.comment || '<i>Rəy yazılmayıb</i>' %></div>
+                                                                        </div>
+                                                                        <div class="diff-block etalon">
+                                                                            <span class="diff-title">📋 Excel Etalon Rəy (encoder.xlsx):</span>
+                                                                            <div><%= e.realNote || '<i>Etalon qeyd mövcud deyil</i>' %></div>
+                                                                        </div>
+                                                                    <% } else if (s.stage === 2 && s.part === 2) { %>
+                                                                        <div class="diff-block initial">
+                                                                            <span class="diff-title">1-ci Hissədəki İlkin Rəy [Bal: <%= (e.initialScore !== null && e.initialScore !== undefined) ? e.initialScore : '-' %>]:</span>
+                                                                            <div><%= e.initialComment || '<i>Rəy yazılmayıb</i>' %></div>
+                                                                        </div>
+                                                                        <div class="diff-block <%= e.isCommentChanged ? 'updated' : 'initial' %>">
+                                                                            <span class="diff-title"><%= e.isCommentChanged ? '✏️ 2-ci Hissədə Redaktə Edilmiş Rəy:' : '2-ci Hissədəki Rəy (Dəyişdirilməyib):' %></span>
+                                                                            <div><%= e.comment || '<i>Rəy yazılmayıb</i>' %></div>
+                                                                        </div>
+                                                                    <% } else { %>
+                                                                        <div class="diff-block">
+                                                                            <span class="diff-title">Müəllimin Rəyi:</span>
+                                                                            <div><%= e.comment || '<i>Rəy yazılmayıb</i>' %></div>
+                                                                        </div>
+                                                                        <% if (e.realNote) { %>
+                                                                            <div class="diff-block etalon">
+                                                                                <span class="diff-title">📋 Excel Etalon Rəy (encoder.xlsx):</span>
+                                                                                <div><%= e.realNote %></div>
+                                                                            </div>
+                                                                        <% } %>
+                                                                    <% } %>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    <% }); %>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                <% } %>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Detallı Baxış Modalı -->
+    <div class="modal-overlay" id="detailsModalOverlay" onclick="if(event.target === this) closeDetailsModal();">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3><span>📋</span> <span id="modalTeacherTitle">Müəllimin Qiymətləndirmə Detalları</span></h3>
+                <button type="button" class="modal-close" onclick="closeDetailsModal()">×</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="teacher-info-banner" id="teacherBanner">
+                    <!-- Dinamik doldurulur -->
+                </div>
+
+                <div class="modal-tabs">
+                    <button type="button" class="modal-tab-btn active" id="tabBtnS1P1" onclick="switchModalStage('s1p1')">
+                        1-ci Mərhələ: 1-ci Hissə (İlkin)
+                    </button>
+                    <button type="button" class="modal-tab-btn" id="tabBtnS1P2" onclick="switchModalStage('s1p2')">
+                        1-ci Mərhələ: 2-ci Hissə (Müqayisə və Dəyişikliklər)
+                    </button>
+                    <button type="button" class="modal-tab-btn" id="tabBtnS2P1" onclick="switchModalStage('s2p1')">
+                        2-ci Mərhələ: 1-ci Hissə (25 tapşırıq)
+                    </button>
+                    <button type="button" class="modal-tab-btn" id="tabBtnS2P2" onclick="switchModalStage('s2p2')">
+                        2-ci Mərhələ: 2-ci Hissə (Təkrar Yoxlama)
+                    </button>
+                </div>
+
+                <div id="modalContentArea">
+                    <!-- Dinamik doldurulur -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Şəkilə Baxış Modalı (Admin üçün) -->
+    <div class="modal-overlay" id="imageModalOverlay" style="z-index: 1100;" onclick="if(event.target === this) closeImageModal();">
+        <div class="modal-dialog modal-image-dialog">
+            <div class="modal-header">
+                <h3>
+                    <span id="adminImgIcon">📝</span> 
+                    <span id="adminImgModalTitle">Tapşırıq Şəkli</span>
+                    <span id="adminImgModalBadge" class="modal-badge-meta"></span>
+                </h3>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <a id="adminImgNewTabBtn" href="#" target="_blank" class="btn-open-external" title="Şəkli tam ekranda yeni tabda aç">
+                        ↗️ Yeni tabda aç
+                    </a>
+                    <button type="button" class="modal-close" onclick="closeImageModal()" title="Bağla (Esc)">×</button>
+                </div>
+            </div>
+
+            <!-- Şəkil Növü Seçimi Tabları -->
+            <div class="image-modal-tabs">
+                <button type="button" class="img-type-tab active" id="btnAdminTabActual" onclick="switchAdminImageMode('actual')">
+                    📝 Yazı İşi (Tələbə cavabı)
+                </button>
+                <button type="button" class="img-type-tab" id="btnAdminTabQuestion" onclick="switchAdminImageMode('question')">
+                    ❓ Sual Mətni
+                </button>
+                <button type="button" class="img-type-tab" id="btnAdminTabMeyar" onclick="switchAdminImageMode('meyar')">
+                    📋 Qiymətləndirmə Meyarı
+                </button>
+            </div>
+
+            <!-- Şəkil İdarəetmə Alətləri (Zoom, Rotate, Reset) -->
+            <div class="image-modal-toolbar">
+                <div class="img-tools-group">
+                    <button type="button" class="img-tool-btn" onclick="zoomAdminImage(0.2)" title="Böyüt (+)">🔍 +</button>
+                    <button type="button" class="img-tool-btn" onclick="zoomAdminImage(-0.2)" title="Kiçilt (-)">🔍 -</button>
+                    <button type="button" class="img-tool-btn" onclick="resetAdminImageTransform()" title="İlkin ölçüyə qaytar">🔄 100%</button>
+                    <button type="button" class="img-tool-btn" onclick="rotateAdminImage(90)" title="90° çevir">↻ Çevir</button>
+                    <span id="adminZoomText" class="zoom-level-text">100%</span>
+                </div>
+                <div class="img-tools-info" id="adminImgInfoText"></div>
+            </div>
+
+            <div class="modal-body modal-image-body">
+                <!-- Şəkil Görüntüləmə Sahəsi -->
+                <div class="admin-image-stage-wrap" id="adminImageStageWrap">
+                    <div class="admin-image-stage" id="adminImageStage">
+                        <img id="adminViewerImage" src="" alt="Yüklənir..." class="admin-full-img" />
+                    </div>
+                </div>
+
+                <!-- Aşağı Məlumat Zolağı (Rəy və Ballar) -->
+                <div class="admin-image-bottom-details" id="adminImgBottomDetails"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Etalon Excel Yükləmə və Yeniləmə -->
+    <div id="uploadEncoderModal" class="modal-overlay">
+        <div class="modal-dialog" style="max-width: 650px;">
+            <div class="modal-header" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+                <h3><span>📊</span> Etalon Balları və Rəyləri Yenilə (Excel)</h3>
+                <button type="button" class="modal-close" onclick="closeUploadEncoderModal()">✕</button>
+            </div>
+            <div class="modal-body" style="padding: 24px;">
+                <!-- Təlimat Kartı -->
+                <div class="upload-guide-card">
+                    <div class="guide-title">
+                        <span>ℹ️</span> Cədvəl Strukturu Tələbləri (encoder.xlsx ilə eyni):
+                    </div>
+                    <ul class="guide-list">
+                        <li>Fayl formatı: <strong>.xlsx</strong> və ya <strong>.xls</strong></li>
+                        <li>Sütunlar: <code>AID | Pupilcode | SubjN | EsasSual | Result (Bal) | Qeyd (Etalon Rəy)</code></li>
+                        <li style="color: #b45309; font-weight: 700;">⚠️ Qaydası: Yalnız sistemdə (diskdə) mövcud olan şəkillərə baxılır. Diskdə şəkli olmayan sətirlər avtomatik nəzərə alınmayacaq.</li>
+                    </ul>
+                    <div style="margin-top: 14px;">
+                        <a href="/admin/download-encoder" class="btn-sample-download" title="Cari faylı nüsxə kimi yükləyib baxa bilərsiniz">
+                            <span>📥</span> Cari Etalon Faylını Yüklə (Nümunə .xlsx)
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Fayl Seçim Sahəsi -->
+                <div class="upload-dropzone" id="uploadDropzone" onclick="document.getElementById('encoderFileInput').click()">
+                    <input type="file" id="encoderFileInput" accept=".xlsx, .xls" style="display: none;" onchange="handleEncoderFileSelected(event)">
+                    <div class="dropzone-icon">📁</div>
+                    <div class="dropzone-text" id="dropzoneText">
+                        <strong>Excel faylını seçmək üçün bura klikləyin</strong> və ya faylı bura sürükləyin
+                    </div>
+                    <div class="dropzone-hint">Yalnız .xlsx və ya .xls faylı seçin</div>
+                </div>
+
+                <!-- Seçilmiş Fayl Məlumatı -->
+                <div id="fileInfoBox" style="display: none; margin-top: 14px;" class="selected-file-box">
+                    <span style="font-size: 20px;">📄</span>
+                    <div style="flex: 1;">
+                        <div id="selectedFileName" style="font-weight: 700; color: #065f46; font-size: 13.5px;"></div>
+                        <div id="selectedFileSize" style="color: #047857; font-size: 12px;"></div>
+                    </div>
+                    <button type="button" onclick="clearSelectedEncoderFile(event)" style="background: none; border: none; color: #dc2626; cursor: pointer; font-size: 16px;" title="Faylı sil">✕</button>
+                </div>
+
+                <!-- Tərəqqi İndikatoru -->
+                <div id="uploadProgressBox" style="display: none; margin-top: 16px;">
+                    <div style="display: flex; align-items: center; gap: 10px; color: #2563eb; font-weight: 600; font-size: 13.5px; background: #eff6ff; padding: 12px 16px; border-radius: 8px; border: 1px solid #bfdbfe;">
+                        <div class="spinner"></div>
+                        <span>Excel faylı oxunur, şəkillərlə yoxlanılır və bazaya yazılır...</span>
+                    </div>
+                </div>
+
+                <!-- Nəticə Xülasəsi Kartı -->
+                <div id="uploadResultBox" style="display: none; margin-top: 16px;"></div>
+            </div>
+            <div class="modal-footer" style="padding: 16px 24px; background: #f8fafc; border-top: 1px solid var(--slate-200); display: flex; justify-content: flex-end; gap: 10px;">
+                <button type="button" class="btn-cancel" onclick="closeUploadEncoderModal()">Bağla</button>
+                <button type="button" id="btnSubmitEncoder" class="btn-submit-upload" onclick="submitEncoderFile()" disabled>
+                    <span>🚀</span> Balları və Rəyləri Yenilə
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        © 2026 Dövlət İmtahan Mərkəzi | Marker Nəzarət Portalı
+    </footer>
+
+    <script>
+        // ==================== ƏSAS CƏDVƏL TABLARI VƏ FİLTRLƏRİ ====================
+        let activeMainTab = 'teachers';
+        let answersStageFilter = 'all';
+        let answersOnlyChanged = false;
+        let answersOnlyMismatch = false;
+
+        function switchMainTab(tabName) {
+            activeMainTab = tabName;
+            document.getElementById('tabNavTeachers').classList.toggle('active', tabName === 'teachers');
+            document.getElementById('tabNavAnswers').classList.toggle('active', tabName === 'answers');
+            document.getElementById('mainTabContentTeachers').style.display = tabName === 'teachers' ? 'block' : 'none';
+            document.getElementById('mainTabContentAnswers').style.display = tabName === 'answers' ? 'block' : 'none';
+        }
+
+        function toggleSessionDetails(sessionId) {
+            const row = document.getElementById(`details-row-${sessionId}`);
+            const btn = document.getElementById(`btn-toggle-${sessionId}`);
+            if (!row) return;
+
+            const isOpen = row.style.display !== 'none';
+            row.style.display = isOpen ? 'none' : 'table-row';
+            if (btn) {
+                btn.classList.toggle('open', !isOpen);
+                const arrow = btn.querySelector('.arrow-indicator');
+                if (arrow) arrow.textContent = !isOpen ? '▲' : '▼';
+            }
+        }
+
+        function toggleAllSessionDetails(expand) {
+            const rows = document.querySelectorAll('.session-details-tr');
+            rows.forEach(r => {
+                r.style.display = expand ? 'table-row' : 'none';
+            });
+            const btns = document.querySelectorAll('.btn-toggle-subtable');
+            btns.forEach(b => {
+                b.classList.toggle('open', expand);
+                const arrow = b.querySelector('.arrow-indicator');
+                if (arrow) arrow.textContent = expand ? '▲' : '▼';
+            });
+        }
+
+        function setAnswersStageFilter(stageVal) {
+            answersStageFilter = stageVal;
+            document.getElementById('chipStageAll').classList.toggle('active', stageVal === 'all');
+            document.getElementById('chipStageS1P1').classList.toggle('active', stageVal === '1_1');
+            document.getElementById('chipStageS1P2').classList.toggle('active', stageVal === '1_2');
+            document.getElementById('chipStageS2P1').classList.toggle('active', stageVal === '2_1');
+            const chipS2P2 = document.getElementById('chipStageS2P2');
+            if (chipS2P2) chipS2P2.classList.toggle('active', stageVal === '2_2');
+            filterAnswers();
+        }
+
+        function toggleAnswersFilter(filterType) {
+            if (filterType === 'onlyChanged') {
+                answersOnlyChanged = !answersOnlyChanged;
+                document.getElementById('chipToggleChanged').classList.toggle('active', answersOnlyChanged);
+            } else if (filterType === 'onlyMismatch') {
+                answersOnlyMismatch = !answersOnlyMismatch;
+                document.getElementById('chipToggleMismatch').classList.toggle('active', answersOnlyMismatch);
+            }
+            filterAnswers();
+        }
+
+        function filterAnswers() {
+            const query = (document.getElementById('answersSearch').value || '').toLowerCase();
+            const rows = document.querySelectorAll('.answer-session-row');
+
+            rows.forEach(r => {
+                const stage = r.getAttribute('data-stage');
+                const changed = r.getAttribute('data-changed') === 'true';
+                const mismatch = r.getAttribute('data-mismatch') === 'true';
+                const searchStr = r.getAttribute('data-search') || '';
+                const sessionId = r.id.replace('session-row-', '');
+                const detailsRow = document.getElementById(`details-row-${sessionId}`);
+
+                let show = true;
+                if (answersStageFilter !== 'all' && stage !== answersStageFilter) show = false;
+                if (answersOnlyChanged && !changed) show = false;
+                if (answersOnlyMismatch && !mismatch) show = false;
+                if (query && !searchStr.includes(query)) show = false;
+
+                r.style.display = show ? '' : 'none';
+                if (!show && detailsRow) {
+                    detailsRow.style.display = 'none';
+                }
+            });
+        }
+
+        // Cari filtr parametrlərinə uyğun olaraq Excel faylı yükləmək
+        function exportAnswersToExcel() {
+            let url = '/admin/export-excel?';
+            if (answersStageFilter && answersStageFilter !== 'all') {
+                url += 'stage=' + encodeURIComponent(answersStageFilter) + '&';
+            }
+            if (answersOnlyChanged) {
+                url += 'onlyChanged=1&';
+            }
+            window.location.href = url;
+        }
+
+        // Müəllimlər axtarışı (Tab 1)
+        function filterTeachers() {
+            const input = document.getElementById('teacherSearch').value.toLowerCase();
+            const rows = document.querySelectorAll('#teachersTable tbody tr');
+            rows.forEach(r => {
+                const text = r.textContent.toLowerCase();
+                r.style.display = text.includes(input) ? '' : 'none';
+            });
+        }
+
+        let currentTeacherData = null;
+        let currentActiveStageTab = 's1p2'; // Default olaraq dəyişikliklərin göründüyü hissəyə fokuslanır
+
+        // Müəllimin detallı nəticələrini serverdən çəkmək
+        async function viewTeacherDetails(fin) {
+            try {
+                const res = await fetch(`/admin/teacher/${fin}`);
+                const data = await res.json();
+                if (!data.success) {
+                    alert('Məlumat tapılmadı: ' + data.message);
+                    return;
+                }
+
+                currentTeacherData = data;
+                document.getElementById('modalTeacherTitle').textContent = `${data.teacher.SAA} (FİN: ${data.teacher.FIN})`;
+
+                document.getElementById('teacherBanner').innerHTML = `
+                    <div>
+                        <div style="font-size: 15px; font-weight: 700; color: #0f172a;">${data.teacher.SAA}</div>
+                        <div style="font-size: 12px; color: #64748b;">FİN: ${data.teacher.FIN} | Fənn: ${data.teacher.SUBJ_NAME}</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <span class="badge ${data.hasChanges ? 'badge-changed' : 'badge-success'}">
+                            ${data.hasChanges ? '✏️ 2-ci Hissədə Dəyişiklik Edilib' : '✓ Rəylər Olduğu Kimi Saxlanılıb'}
+                        </span>
+                    </div>
+                `;
+
+                // Əgər S2P2 və ya S1P2 tamamlanıbsa, birbaşa oraya açaq
+                if (data.s2p2 && data.s2p2.length) {
+                    switchModalStage('s2p2');
+                } else if (data.s1p2 && data.s1p2.length) {
+                    switchModalStage('s1p2');
+                } else if (data.s1p1 && data.s1p1.length) {
+                    switchModalStage('s1p1');
+                } else {
+                    switchModalStage('s2p1');
+                }
+
+                document.getElementById('detailsModalOverlay').style.display = 'flex';
+            } catch (err) {
+                console.error('Xəta:', err);
+                alert('Detalları yükləyərkən xəta baş verdi.');
+            }
+        }
+
+        function switchModalStage(stageKey) {
+            currentActiveStageTab = stageKey;
+            document.getElementById('tabBtnS1P1').classList.toggle('active', stageKey === 's1p1');
+            document.getElementById('tabBtnS1P2').classList.toggle('active', stageKey === 's1p2');
+            document.getElementById('tabBtnS2P1').classList.toggle('active', stageKey === 's2p1');
+            const btnS2P2 = document.getElementById('tabBtnS2P2');
+            if (btnS2P2) btnS2P2.classList.toggle('active', stageKey === 's2p2');
+
+            renderModalContent();
+        }
+
+        function renderModalContent() {
+            const container = document.getElementById('modalContentArea');
+            if (!currentTeacherData) return;
+
+            const evals = currentTeacherData[currentActiveStageTab] || [];
+
+            if (evals.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: #64748b; background: #f8fafc; border-radius: 8px;">
+                        ⚠️ Bu müəllim hələlik bu mərhələni tamamlamayıb.
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+
+            // Əgər Mərhələ 1 Hissə 2 və ya Mərhələ 2 Hissə 2-dirsə, xüsusi dəyişiklik vurğulaması ilə göstərilir
+            if (currentActiveStageTab === 's1p2' || currentActiveStageTab === 's2p2') {
+                const isStage2 = currentActiveStageTab === 's2p2';
+                html += `
+                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; color: #1e3a8a;">
+                        📌 <strong>Dəyişiklik İzləmə Bələdçisi:</strong> Müəllimin 1-ci hissədə yazdığı rəy və ya bal 2-ci hissədə redaktə edilibsə, həmin tapşırıq <strong>xüsusi sarı/kəhrəba rəngdə</strong> vurğulanır və hər iki rəy müqayisə üçün yanaşı göstərilir.${isStage2 ? ' <em>(Bu hissədə nümunə rəylər olmayıb, yalnız müəllimin düzəlişləri əks olunur)</em>' : ''}
+                    </div>
+                `;
+
+                evals.forEach((ev, idx) => {
+                    const isCommentChanged = ev.initial_comment && (ev.initial_comment.trim() !== (ev.comment || '').trim());
+                    const isScoreChanged = ev.initial_score !== undefined && ev.initial_score !== null && String(ev.initial_score) !== String(ev.score);
+                    const isChanged = isCommentChanged || isScoreChanged;
+
+                    html += `
+                        <div class="task-eval-card ${isChanged ? 'is-changed' : ''}">
+                            <div class="task-top-row">
+                                <div class="task-title">
+                                    <span>Sual ${idx + 1} (${ev.file_name})</span>
+                                    <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
+                                    <button type="button" 
+                                            class="btn-view-image" 
+                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}')" 
+                                            title="Tələbənin yazı işinə, suala və meyara bax">
+                                        <span>🖼️</span> Şəkilə bax
+                                    </button>
+                                </div>
+
+                                <div>
+                                    ${isChanged ? `
+                                        <span class="change-alert-pill">
+                                            ✏️ Dəyişiklik edilib ${isScoreChanged ? '(Bal dəyişib)' : ''}
+                                        </span>
+                                    ` : `
+                                        <span class="no-change-pill">✓ Dəyişdirilməyib</span>
+                                    `}
+                                </div>
+                            </div>
+
+                            <div style="margin-bottom: 8px; font-size: 13.5px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <div>
+                                    <strong>Verilən Bal:</strong> 
+                                    <span style="background: ${isScoreChanged ? '#fef08a' : '#e2e8f0'}; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
+                                        ${ev.score} bal ${isScoreChanged ? `(İlkin: ${ev.initial_score} bal)` : ''}
+                                    </span>
+                                </div>
+                                <div>
+                                    <strong>Excel Əsl Balı:</strong>
+                                    <span style="background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
+                                        ${ev.realScore !== '' ? ev.realScore + ' bal' : (ev.encoder_result || '-')}
+                                    </span>
+                                </div>
+                                <div>
+                                    ${ev.isScoreMatch ? '<span class="tag-correct">✓ Düzgündür (Eynidir)</span>' : `<span class="tag-wrong">✗ Fərqlidir (Əsl: ${ev.realScore || ev.encoder_result || '0'}, Daxil: ${ev.score || '0'})</span>`}
+                                </div>
+                            </div>
+
+                            <!-- Rəylərin Müqayisəsi (Diff Grid) -->
+                            <div class="diff-grid">
+                                <div class="diff-box initial">
+                                    <div class="diff-box-label">1-ci Hissədəki İlkin Rəy:</div>
+                                    <div>${ev.initial_comment || '<i>Rəy yazılmayıb</i>'}</div>
+                                </div>
+
+                                <div class="diff-box ${isCommentChanged ? 'updated' : 'initial'}">
+                                    <div class="diff-box-label">
+                                        ${isCommentChanged ? '✏️ 2-ci Hissədə Redaktə Edilmiş Yeni Rəy:' : '2-ci Hissədəki Rəy (Eyni qalıb):'}
+                                    </div>
+                                    <div>${ev.comment || '<i>Rəy yazılmayıb</i>'}</div>
+                                </div>
+                            </div>
+
+                            ${(!isStage2 && (ev.realNote || ev.encoder_note)) ? `
+                                <div class="etalon-box-mini">
+                                    <strong>Etalon Qeydi (encoder.xlsx) [Bal: ${ev.realScore || ev.encoder_result || '-'}]:</strong> ${ev.realNote || ev.encoder_note}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                });
+            } else {
+                // S1P1 və ya S2P1 üçün standart kart görünüşü
+                evals.forEach((ev, idx) => {
+                    html += `
+                        <div class="task-eval-card">
+                            <div class="task-top-row">
+                                <div class="task-title">
+                                    <span>Sual ${idx + 1} (${ev.file_name})</span>
+                                    <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
+                                    <button type="button" 
+                                            class="btn-view-image" 
+                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}')" 
+                                            title="Tələbənin yazı işinə, suala və meyara bax">
+                                        <span>🖼️</span> Şəkilə bax
+                                    </button>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span class="score-box marker">${ev.score || '0'} bal</span>
+                                    <span style="font-size: 11px; color: #64748b;">(Əsl: ${ev.realScore || ev.encoder_result || '-'} bal)</span>
+                                    ${ev.isScoreMatch ? '<span class="tag-correct">✓ Eynidir</span>' : `<span class="tag-wrong">✗ Fərqlidir</span>`}
+                                </div>
+                            </div>
+
+                            <div style="font-size: 13px; color: #334155; line-height: 1.5; background: #f8fafc; padding: 10px 12px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 8px;">
+                                <strong>Müəllim Rəyi:</strong> ${ev.comment || '<i>Rəy yazılmayıb</i>'}
+                            </div>
+
+                            ${(ev.realNote || ev.encoder_note) ? `
+                                <div class="etalon-box-mini">
+                                    <strong>Etalon Qeydi (encoder.xlsx) [Bal: ${ev.realScore || ev.encoder_result || '-'}]:</strong> ${ev.realNote || ev.encoder_note}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                });
+            }
+
+            container.innerHTML = html;
+        }
+
+        function closeDetailsModal() {
+            document.getElementById('detailsModalOverlay').style.display = 'none';
+        }
+
+        // Bütün imtahanı sıfırlamaq
+        async function confirmResetAll() {
+            const code = prompt('DİQQƏT: Bütün müəllimlərin imtahan nəticələri, balları, rəyləri və yadda saxlanılmış bütün tapşırıqları sistemdən TAM SİLİNƏCƏK!\n\nTəsdiqləmək üçün "SIFIRLA" sözünü daxil edin:');
+            if (code !== 'SIFIRLA') {
+                if (code !== null) alert('Təsdiq kodu düzgün daxil edilmədi. Əməliyyat ləğv olundu.');
+                return;
+            }
+
+            try {
+                const res = await fetch('/admin/api/reset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target: 'all' })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert(data.message || 'Bütün imtahan və yadda saxlanılan tapşırıqlar uğurla sıfırlandı!');
+                    window.location.reload();
+                } else {
+                    alert('Xəta: ' + data.message);
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Server xətası baş verdi.');
+            }
+        }
+
+        // Tək bir müəllimi sıfırlamaq
+        async function confirmResetTeacher(fin, name) {
+            if (!confirm(`"${name}" (FİN: ${fin}) adlı müəllimin imtahan nəticələrini və yadda saxlanılmış bütün tapşırıqlarını (qaralamalarını) sıfırlamaq istəyirsiniz? Müəllim imtahana sıfırdan başlaya biləcək.`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch('/admin/api/reset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target: 'teacher', fin: fin })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert(data.message || 'Müəllimin nəticələri sıfırlandı!');
+                    window.location.reload();
+                } else {
+                    alert('Xəta: ' + data.message);
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Server xətası baş verdi.');
+            }
+        }
+
+        // ==================== ŞƏKİLƏ BAXIŞ MODALI (ADMİN) ====================
+        let adminImgData = {
+            actual: '',
+            question: '',
+            meyar: '',
+            currentMode: 'actual',
+            zoom: 1,
+            rotation: 0,
+            panX: 0,
+            panY: 0,
+            isDragging: false,
+            startX: 0,
+            startY: 0
+        };
+
+        function openAdminImageModal(actualUrl, questionUrl, meyarUrl, title, meta, teacherScore, realScore, commentEncoded, realNoteEncoded, stage) {
+            adminImgData.actual = actualUrl || '';
+            adminImgData.question = questionUrl || '';
+            adminImgData.meyar = meyarUrl || '';
+            adminImgData.currentMode = 'actual';
+            adminImgData.zoom = 1;
+            adminImgData.rotation = 0;
+            adminImgData.panX = 0;
+            adminImgData.panY = 0;
+
+            document.getElementById('adminImgModalTitle').textContent = title || 'Tapşırıq Şəkli';
+            document.getElementById('adminImgModalBadge').textContent = meta || '';
+
+            const comment = commentEncoded ? decodeURIComponent(commentEncoded) : '';
+            const realNote = realNoteEncoded ? decodeURIComponent(realNoteEncoded) : '';
+
+            let detailsHtml = `
+                <div class="admin-img-scores-row">
+                    <div>
+                        <strong>Müəllimin Balı:</strong> 
+                        <span class="score-box marker">${teacherScore !== '' && teacherScore !== null && teacherScore !== 'undefined' ? teacherScore + ' bal' : 'Seçilməyib'}</span>
+                    </div>
+                    <div>
+                        <strong>Excel Əsl Balı:</strong>
+                        <span class="score-box real">${realScore !== '' && realScore !== null && realScore !== 'undefined' ? realScore + ' bal' : '-'}</span>
+                    </div>
+                    ${(teacherScore !== '' && realScore !== '' && teacherScore !== 'undefined' && realScore !== 'undefined') ? (teacherScore === realScore ? '<span class="tag-correct">✓ Düzgündür (Eynidir)</span>' : '<span class="tag-wrong">✗ Fərqlidir</span>') : ''}
+                </div>
+                <div class="admin-img-comments-row">
+                    <div class="admin-comment-card">
+                        <strong>✍️ Müəllimin Yazdığı Rəy:</strong>
+                        <div style="margin-top: 4px;">${comment || '<i>Rəy daxil edilməyib</i>'}</div>
+                    </div>
+                    ${realNote ? `
+                        <div class="admin-comment-card etalon">
+                            <strong>📋 Excel Etalon Rəy (encoder.xlsx):</strong>
+                            <div style="margin-top: 4px;">${realNote}</div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+            document.getElementById('adminImgBottomDetails').innerHTML = detailsHtml;
+
+            updateAdminImageDisplay();
+            document.getElementById('imageModalOverlay').style.display = 'flex';
+        }
+
+        function switchAdminImageMode(mode) {
+            adminImgData.currentMode = mode;
+            adminImgData.zoom = 1;
+            adminImgData.rotation = 0;
+            adminImgData.panX = 0;
+            adminImgData.panY = 0;
+            updateAdminImageDisplay();
+        }
+
+        function updateAdminImageDisplay() {
+            const mode = adminImgData.currentMode;
+            document.getElementById('btnAdminTabActual').classList.toggle('active', mode === 'actual');
+            document.getElementById('btnAdminTabQuestion').classList.toggle('active', mode === 'question');
+            document.getElementById('btnAdminTabMeyar').classList.toggle('active', mode === 'meyar');
+
+            let src = '';
+            let label = '';
+            let icon = '📝';
+
+            if (mode === 'actual') {
+                src = adminImgData.actual;
+                label = 'Tələbənin faktiki cavab yazı işi';
+                icon = '📝';
+            } else if (mode === 'question') {
+                src = adminImgData.question;
+                label = 'Sual mətni şəkli';
+                icon = '❓';
+            } else if (mode === 'meyar') {
+                src = adminImgData.meyar;
+                label = 'Qiymətləndirmə meyarı şəkli';
+                icon = '📋';
+            }
+
+            document.getElementById('adminImgIcon').textContent = icon;
+            document.getElementById('adminImgInfoText').textContent = label;
+
+            const img = document.getElementById('adminViewerImage');
+            const newTabBtn = document.getElementById('adminImgNewTabBtn');
+
+            if (src) {
+                img.src = src;
+                img.style.display = 'block';
+                if (newTabBtn) {
+                    newTabBtn.href = src;
+                    newTabBtn.style.display = 'inline-flex';
+                }
+            } else {
+                img.style.display = 'none';
+                if (newTabBtn) newTabBtn.style.display = 'none';
+            }
+
+            applyAdminImageTransform();
+        }
+
+        function applyAdminImageTransform() {
+            const stage = document.getElementById('adminImageStage');
+            if (stage) {
+                stage.style.transform = `translate(${adminImgData.panX}px, ${adminImgData.panY}px) scale(${adminImgData.zoom}) rotate(${adminImgData.rotation}deg)`;
+            }
+            const zoomText = document.getElementById('adminZoomText');
+            if (zoomText) {
+                zoomText.textContent = `${Math.round(adminImgData.zoom * 100)}%`;
+            }
+        }
+
+        function zoomAdminImage(delta) {
+            const newZoom = Math.min(Math.max(adminImgData.zoom + delta, 0.4), 4.0);
+            adminImgData.zoom = Math.round(newZoom * 100) / 100;
+            applyAdminImageTransform();
+        }
+
+        function rotateAdminImage(deg) {
+            adminImgData.rotation = (adminImgData.rotation + deg) % 360;
+            applyAdminImageTransform();
+        }
+
+        function resetAdminImageTransform() {
+            adminImgData.zoom = 1;
+            adminImgData.rotation = 0;
+            adminImgData.panX = 0;
+            adminImgData.panY = 0;
+            applyAdminImageTransform();
+        }
+
+        function closeImageModal() {
+            document.getElementById('imageModalOverlay').style.display = 'none';
+        }
+
+        // Mouse Drag / Pan və Zoom üçün hadisələr
+        (function initAdminImagePanZoom() {
+            const wrap = document.getElementById('adminImageStageWrap');
+            if (!wrap) return;
+
+            wrap.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                adminImgData.isDragging = true;
+                adminImgData.startX = e.clientX - adminImgData.panX;
+                adminImgData.startY = e.clientY - adminImgData.panY;
+                wrap.style.cursor = 'grabbing';
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!adminImgData.isDragging) return;
+                adminImgData.panX = e.clientX - adminImgData.startX;
+                adminImgData.panY = e.clientY - adminImgData.startY;
+                applyAdminImageTransform();
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (adminImgData.isDragging) {
+                    adminImgData.isDragging = false;
+                    wrap.style.cursor = 'grab';
+                }
+            });
+
+            wrap.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.15 : -0.15;
+                zoomAdminImage(delta);
+            }, { passive: false });
+        })();
+
+        // ESC düyməsi basıldıqda şəkil modalını bağlamaq
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const imgModal = document.getElementById('imageModalOverlay');
+                if (imgModal && imgModal.style.display === 'flex') {
+                    closeImageModal();
+                    return;
+                }
+                const uploadModal = document.getElementById('uploadEncoderModal');
+                if (uploadModal && uploadModal.style.display === 'flex') {
+                    closeUploadEncoderModal();
+                    return;
+                }
+                const detModal = document.getElementById('detailsModalOverlay');
+                if (detModal && detModal.style.display === 'flex') {
+                    closeDetailsModal();
+                }
+            }
+            // Şəkil modalı açıq olduqda qısa yollar: 1, 2, 3
+            const imgModal = document.getElementById('imageModalOverlay');
+            if (imgModal && imgModal.style.display === 'flex') {
+                if (e.key === '1') switchAdminImageMode('actual');
+                if (e.key === '2') switchAdminImageMode('question');
+                if (e.key === '3') switchAdminImageMode('meyar');
+                if (e.key === '+' || e.key === '=') zoomAdminImage(0.2);
+                if (e.key === '-') zoomAdminImage(-0.2);
+                if (e.key === '0') resetAdminImageTransform();
+                if (e.key === 'r' || e.key === 'R') rotateAdminImage(90);
+            }
+        });
+
+        // ==================== EXCEL-DƏN ETALON YENİLƏMƏ FUNKSİYALARI ====================
+        let selectedEncoderFile = null;
+        let isUploadSuccessNeedReload = false;
+
+        function openUploadEncoderModal() {
+            selectedEncoderFile = null;
+            isUploadSuccessNeedReload = false;
+            document.getElementById('encoderFileInput').value = '';
+            document.getElementById('fileInfoBox').style.display = 'none';
+            document.getElementById('uploadProgressBox').style.display = 'none';
+            document.getElementById('uploadResultBox').style.display = 'none';
+            document.getElementById('uploadResultBox').innerHTML = '';
+            document.getElementById('btnSubmitEncoder').disabled = true;
+            document.getElementById('uploadDropzone').style.display = 'block';
+            document.getElementById('uploadEncoderModal').style.display = 'flex';
+        }
+
+        function closeUploadEncoderModal() {
+            document.getElementById('uploadEncoderModal').style.display = 'none';
+            if (isUploadSuccessNeedReload) {
+                window.location.reload();
+            }
+        }
+
+        function handleEncoderFileSelected(event) {
+            const files = event.target.files;
+            if (!files || files.length === 0) return;
+            setupSelectedEncoderFile(files[0]);
+        }
+
+        function setupSelectedEncoderFile(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (ext !== 'xlsx' && ext !== 'xls') {
+                alert('Zəhmət olmasa yalnız Excel (.xlsx və ya .xls) faylı seçin.');
+                return;
+            }
+
+            selectedEncoderFile = file;
+            document.getElementById('selectedFileName').textContent = file.name;
+            const sizeKb = Math.round(file.size / 1024);
+            document.getElementById('selectedFileSize').textContent = `Ölçü: ${sizeKb > 1024 ? (sizeKb / 1024).toFixed(1) + ' MB' : sizeKb + ' KB'}`;
+            document.getElementById('fileInfoBox').style.display = 'flex';
+            document.getElementById('btnSubmitEncoder').disabled = false;
+            document.getElementById('uploadResultBox').style.display = 'none';
+        }
+
+        function clearSelectedEncoderFile(event) {
+            if (event) event.stopPropagation();
+            selectedEncoderFile = null;
+            document.getElementById('encoderFileInput').value = '';
+            document.getElementById('fileInfoBox').style.display = 'none';
+            document.getElementById('btnSubmitEncoder').disabled = true;
+        }
+
+        // Drag & Drop
+        (function() {
+            const dropzone = document.getElementById('uploadDropzone');
+            if (!dropzone) return;
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.add('dragover');
+                }, false);
+            });
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.remove('dragover');
+                }, false);
+            });
+            dropzone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files && files.length > 0) {
+                    setupSelectedEncoderFile(files[0]);
+                }
+            }, false);
+        })();
+
+        async function submitEncoderFile() {
+            if (!selectedEncoderFile) {
+                alert('Zəhmət olmasa əvvəlcə bir Excel faylı seçin.');
+                return;
+            }
+
+            const btnSubmit = document.getElementById('btnSubmitEncoder');
+            const progressBox = document.getElementById('uploadProgressBox');
+            const resultBox = document.getElementById('uploadResultBox');
+
+            btnSubmit.disabled = true;
+            progressBox.style.display = 'block';
+            resultBox.style.display = 'none';
+            resultBox.innerHTML = '';
+
+            try {
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    try {
+                        const base64Data = e.target.result.split(',')[1];
+                        const res = await fetch('/admin/api/upload-encoder', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                base64Data: base64Data,
+                                fileName: selectedEncoderFile.name
+                            })
+                        });
+
+                        const data = await res.json();
+                        progressBox.style.display = 'none';
+                        resultBox.style.display = 'block';
+
+                        if (data.success) {
+                            isUploadSuccessNeedReload = true;
+                            let html = `
+                                <div style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 10px; padding: 16px;">
+                                    <div style="font-weight: 700; color: #166534; font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                                        <span>✓</span> ${data.message}
+                                    </div>
+                                    <div class="upload-stats-grid">
+                                        <div class="upload-stat-card">
+                                            <div class="upload-stat-num">${data.stats.totalScannedRows}</div>
+                                            <div class="upload-stat-label">Oxunan Cəmi Sətir</div>
+                                        </div>
+                                        <div class="upload-stat-card" style="border-color: #86efac; background: #ecfdf5;">
+                                            <div class="upload-stat-num success">${data.stats.matchedWithDiskImages}</div>
+                                            <div class="upload-stat-label">Mövcud Şəkillərlə Yeniləndi</div>
+                                        </div>
+                                        <div class="upload-stat-card" style="border-color: #fde68a; background: #fffbeb;">
+                                            <div class="upload-stat-num warning">${data.stats.skippedNoImage}</div>
+                                            <div class="upload-stat-label">Şəkli Olmayan (Ötürüldü)</div>
+                                        </div>
+                                        <div class="upload-stat-card">
+                                            <div class="upload-stat-num">${data.stats.dbRowsUpdated}</div>
+                                            <div class="upload-stat-label">Bazada Yenilənən Qiymətləndirmə</div>
+                                        </div>
+                                    </div>
+                            `;
+
+                            if (data.stats.skippedNoImage > 0 && data.skippedSample && data.skippedSample.length > 0) {
+                                html += `
+                                    <details style="margin-top: 10px; font-size: 12.5px; color: #78350f; background: #fef3c7; padding: 8px 12px; border-radius: 6px;">
+                                        <summary style="cursor: pointer; font-weight: 600;">Diskdə şəkli olmadığı üçün nəzərə alınmayan tapşırıqlar (${data.stats.skippedNoImage} ədəd)</summary>
+                                        <ul style="margin: 8px 0 0 0; padding-left: 20px; line-height: 1.5;">
+                                            ${data.skippedSample.map(s => `<li>Vərəq: <strong>${s.sheet}</strong>, AID: <strong>${s.aid}</strong> (Sətir: ${s.row})</li>`).join('')}
+                                            ${data.stats.skippedNoImage > data.skippedSample.length ? `<li>... və digər ${data.stats.skippedNoImage - data.skippedSample.length} sətir</li>` : ''}
+                                        </ul>
+                                    </details>
+                                `;
+                            }
+
+                            html += `
+                                    <div style="margin-top: 14px; text-align: right;">
+                                        <button type="button" class="btn-submit-upload" onclick="window.location.reload()">
+                                            <span>🔄</span> Səhifəni Yenilə və Nəticələrə Bax
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                            resultBox.innerHTML = html;
+                        } else {
+                            btnSubmit.disabled = false;
+                            resultBox.innerHTML = `
+                                <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 10px; padding: 16px; color: #991b1b;">
+                                    <div style="font-weight: 700; font-size: 14px; margin-bottom: 6px;">✕ Yeniləmə mümkün olmadı</div>
+                                    <div style="font-size: 13px;">${data.message || 'Gözlənilməz xəta baş verdi.'}</div>
+                                </div>
+                            `;
+                        }
+                    } catch (netErr) {
+                        progressBox.style.display = 'none';
+                        btnSubmit.disabled = false;
+                        resultBox.style.display = 'block';
+                        resultBox.innerHTML = `
+                            <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 10px; padding: 14px; color: #991b1b; font-size: 13px;">
+                                Əlaqə xətası: ${netErr.message}
+                            </div>
+                        `;
+                    }
+                };
+                reader.readAsDataURL(selectedEncoderFile);
+            } catch (err) {
+                progressBox.style.display = 'none';
+                btnSubmit.disabled = false;
+                alert('Fayl oxunarkən xəta: ' + err.message);
+            }
+        }
+    </script>
+</body>
+</html>

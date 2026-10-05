@@ -1,0 +1,22 @@
+{
+  "name": "dim-marker-app",
+  "version": "1.0.0",
+  "description": "DİM Marker İmtahan və Qiymətləndirmə Portalı (Linux Version)",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "pm2:start": "pm2 start app.js --name marker-app",
+    "pm2:restart": "pm2 restart marker-app",
+    "pm2:stop": "pm2 stop marker-app",
+    "pm2:logs": "pm2 logs marker-app"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "ejs": "^6.0.1",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "mysql2": "^3.24.4",
+    "xlsx": "^0.18.5"
+  }
+}
