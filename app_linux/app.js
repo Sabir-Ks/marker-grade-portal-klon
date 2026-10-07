@@ -532,6 +532,18 @@ app.get('/exam', async (request, response) => {
         // Əgər qaralamada artıq bu istifadəçiyə təyin edilmiş tapşırıqlar varsa, onları bərpa edirik (çıxıb-girəndə suallar dəyişməsin!)
         if (draftData && draftData.tasks && Array.isArray(draftData.tasks) && draftData.tasks.length > 0) {
             tasks = draftData.tasks;
+            if (part === 2) {
+                // 2-ci Hissədə (1.2 və 2.2) etalon bal və rəylərinin həmişə encoder.xlsx-dən ən son halı ilə görünməsini təmin edirik
+                tasks = tasks.map(t => {
+                    const taskAid = String(t.oldname || t.aid || (t.file ? t.file.split('_')[0] : ''));
+                    const enc = encoderNotes[taskAid] || {};
+                    return {
+                        ...t,
+                        encoderNote: (enc.note !== undefined && enc.note !== null) ? enc.note : (t.encoderNote || ''),
+                        encoderResult: (enc.result !== undefined && enc.result !== null && enc.result !== '') ? String(enc.result) : (t.encoderResult || '')
+                    };
+                });
+            }
             request.session.activeTasks = { stage, part, tasks };
         }
 
@@ -634,12 +646,13 @@ app.get('/exam', async (request, response) => {
 
             tasks = evals.map(row => {
                 const baseTask = buildTaskFromFilename(row.file_name, urlPrefix, user);
+                const enc = encoderNotes[String(row.aid)] || {};
                 return {
                     ...baseTask,
                     initialScore: (row.score !== null && row.score !== undefined) ? String(row.score) : '',
                     initialComment: row.comment || '',
-                    encoderNote: '',   // Nümunə rəy yoxdur!
-                    encoderResult: ''  // Nümunə bal yoxdur!
+                    encoderNote: (enc.note !== undefined && enc.note !== null) ? enc.note : '',
+                    encoderResult: (enc.result !== undefined && enc.result !== null && enc.result !== '') ? String(enc.result) : ''
                 };
             });
 

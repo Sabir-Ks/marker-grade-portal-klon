@@ -801,12 +801,12 @@
                     <div class="part-item <%= progress.s2p2_completed ? 'completed' : (progress.s2p2_unlocked ? 'active' : 'locked') %>">
                         <div class="part-top">
                             <div class="part-name">
-                                <span>2-ci Hissə: Qiymətləndirmənin Təkrar Nəzərdən Keçirilməsi</span>
+                                <span>2-ci Hissə: Etalon Qeydləri və Balları ilə Müqayisə</span>
                             </div>
                             <span class="task-badge">Həmin 25 yazı işi (Eyni sıra ilə)</span>
                         </div>
                         <p class="part-desc">
-                            1-ci hissədə qiymətləndirdiyiniz 25 tapşırıq təkrar təqdim olunur. Əvvəl verdiyiniz bal və rəy göstərilir. Siz verdiyiniz balı və rəyi dəyişə və ya təsdiq edə bilərsiniz.
+                            1-ci hissədə qiymətləndirdiyiniz 25 tapşırıq təkrar təqdim olunur. Əvvəl verdiyiniz bal və rəy göstərilir, həmçinin etalon qiymətləndirmə balları təqdim olunur. Siz etalon balları nəzərə alaraq verdiyiniz balı və rəyi dəyişə və ya təsdiq edə bilərsiniz.
                         </p>
                         <div class="part-bottom">
                             <% if (progress.s2p2_completed) { %>
@@ -814,7 +814,7 @@
                                 <span style="font-size: 12px; color: #15803d; font-weight: 600;">Qeydə alındı</span>
                             <% } else if (progress.s2p2_unlocked) { %>
                                 <span class="status-pill pending">● İştirak üçün hazırdır</span>
-                                <button type="button" class="btn-join btn-part2" onclick="openExamModal(2, 2, 25, '1-ci hissədəki 25 yazı işi (eyni ardıcıllıqla)', 'Qiymətləndirmənin Təkrar Nəzərdən Keçirilməsi')">
+                                <button type="button" class="btn-join btn-part2" onclick="openExamModal(2, 2, 25, '1-ci hissədəki 25 yazı işi (eyni ardıcıllıqla)', 'Etalon Qeydləri və Balları ilə Müqayisə')">
                                     Qoşul →
                                 </button>
                             <% } else { %>

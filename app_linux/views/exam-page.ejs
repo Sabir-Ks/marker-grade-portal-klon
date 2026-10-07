@@ -860,7 +860,7 @@
             <% } else if (stage === 2 && part === 1) { %>
                 <span class="stage-pill stage2">2-ci Mərhələ: 1-ci Hissə (Kütləvi Qiymətləndirmə)</span>
             <% } else if (stage === 2 && part === 2) { %>
-                <span class="stage-pill part2">2-ci Mərhələ: 2-ci Hissə (Qiymətləndirmənin Təkrar Nəzərdən Keçirilməsi)</span>
+                <span class="stage-pill part2">2-ci Mərhələ: 2-ci Hissə (Etalon Qeydləri və Balları ilə Müqayisə)</span>
             <% } %>
         </div>
 
@@ -1029,22 +1029,28 @@
                             </select>
                         </div>
 
-                        <!-- 1-ci Mərhələ, 2-ci Hissə üçün: Etalon Qeydi -->
-                        <% if (stage === 1 && part === 2 && task) { %>
-                            <div class="etalon-note-box">
-                                <div class="etalon-header">
-                                    <span class="etalon-title">📌 Etalon Qiymətləndirmə və Nümunə Rəy</span>
-                                    <% if (task.encoderResult !== undefined && task.encoderResult !== '') { %>
-                                        <span class="etalon-badge">Etalon Bal: <%= task.encoderResult %> bal</span>
+                        <!-- 1-ci və 2-ci Mərhələnin 2-ci Hissəsi üçün: Etalon Balı və Qeydi -->
+                        <% if (((stage === 1 && part === 2) || (stage === 2 && part === 2)) && task) { %>
+                            <% const hasEncResult = (task.encoderResult !== undefined && task.encoderResult !== null && String(task.encoderResult).trim() !== ''); %>
+                            <% const hasEncNote = (task.encoderNote && String(task.encoderNote).trim() !== ''); %>
+                            <% if (hasEncResult || hasEncNote) { %>
+                                <div class="etalon-note-box">
+                                    <div class="etalon-header">
+                                        <span class="etalon-title">📌 Etalon Qiymətləndirmə<%= hasEncNote ? ' və Nümunə Rəy' : '' %></span>
+                                        <% if (hasEncResult) { %>
+                                            <span class="etalon-badge">Etalon Bal: <%= task.encoderResult %> bal</span>
+                                        <% } %>
+                                    </div>
+                                    <% if (hasEncNote) { %>
+                                        <div class="etalon-content">
+                                            <%= task.encoderNote %>
+                                        </div>
                                     <% } %>
+                                    <div class="etalon-hint">
+                                        ℹ️ Aşağıdakı sahədə 1-ci hissədə yazdığınız bal və rəy göstərilir. Etalon qiymətləndirməni nəzərə alaraq balınızı və rəyinizi dəqiqləşdirə bilərsiniz.
+                                    </div>
                                 </div>
-                                <div class="etalon-content">
-                                    <%= task.encoderNote || 'Bu tapşırıq üçün nümunə rəy qeyd olunmayıb.' %>
-                                </div>
-                                <div class="etalon-hint">
-                                    ℹ️ Aşağıdakı sahədə 1-ci hissədə yazdığınız rəy göstərilir. Etalon qiymətləndirməni nəzərə alaraq balınızı və rəyinizi dəqiqləşdirə bilərsiniz.
-                                </div>
-                            </div>
+                            <% } %>
                         <% } %>
 
                         <!-- Rəy / Qeyd -->
