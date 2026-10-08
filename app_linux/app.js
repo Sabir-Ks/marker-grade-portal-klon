@@ -11,7 +11,61 @@ const app = express();
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
 const SUBJS = {
-    9: 'Coğrafiya'
+    9: 'Coğrafiya',
+    3: 'Riyaziyyat',
+    4: 'Fizika',
+    5: 'Kimya',
+    6: 'Biologiya',
+    7: 'İngilis dili',
+    2: 'Rus dili',
+    8: 'İnformatika'
+};
+
+const ALL_SUBJECTS = Object.entries(SUBJS).map(([id, name]) => ({ id: Number(id), name }));
+
+const ADMIN_ACCOUNTS = {
+    'aydin.dim14': {
+        password: 'aydin14',
+        name: 'Aydın müəllim',
+        role: 'superadmin',
+        allowedSubjs: null // Bütün fənlər
+    },
+    'orxan.dim15': {
+        password: 'orxan15',
+        name: 'Orxan müəllim',
+        role: 'admin',
+        allowedSubjs: [9] // Coğrafiya
+    },
+    'sevda.dim17': {
+        password: 'sevda17',
+        name: 'Sevda xanım',
+        role: 'admin',
+        allowedSubjs: [5, 6] // Kimya, Biologiya
+    },
+    'imameli.dim19': {
+        password: 'imameli19',
+        name: 'İmaməli müəllim',
+        role: 'admin',
+        allowedSubjs: [3, 4, 8] // Riyaziyyat, Fizika, İnformatika
+    },
+    'aysel.dim22': {
+        password: 'aysel22',
+        name: 'Aysel xanım',
+        role: 'admin',
+        allowedSubjs: [7] // İngilis dili
+    },
+    'lala.dim29': {
+        password: 'lala29',
+        name: 'Lalə xanım',
+        role: 'admin',
+        allowedSubjs: [2] // Rus dili
+    },
+    'turkan.dim30': {
+        password: 'turkan30',
+        name: 'Türkan xanım',
+        role: 'admin',
+        allowedSubjs: [2] // Rus dili
+    }
 };
 
 app.set('view engine', 'ejs');
@@ -839,9 +893,18 @@ app.get('/admin/login', (request, response) => {
 // Admin giriş sorğusu
 app.post('/admin/login', (request, response) => {
     const { username, password } = request.body;
-    if (username === 'admin' && (password === 'dim2026' || password === 'admin123')) {
+    const cleanUser = String(username || '').trim().toLowerCase();
+    const cleanPass = String(password || '').trim();
+
+    let account = ADMIN_ACCOUNTS[cleanUser];
+    if (!account && cleanUser === 'admin') {
+        account = ADMIN_ACCOUNTS['aydin.dim14'];
+    }
+
+    if (account && (account.password === cleanPass || (cleanUser === 'admin' && cleanPass === 'dim2026'))) {
         request.session.isAdmin = true;
-        request.session.adminUser = username;
+        request.session.adminUser = cleanUser === 'admin' ? 'aydin.dim14' : cleanUser;
+        request.session.adminInfo = account;
         return response.redirect('/admin');
     }
     response.render('admin-login', { errorMessage: 'İstifadəçi adı və ya şifrə yanlışdır!' });
@@ -852,6 +915,7 @@ app.get('/admin/logout', (request, response) => {
     if (request.session) {
         request.session.isAdmin = false;
         request.session.adminUser = null;
+        request.session.adminInfo = null;
     }
     response.redirect('/admin/login');
 });
@@ -859,19 +923,75 @@ app.get('/admin/logout', (request, response) => {
 // Admin əsas paneli
 app.get('/admin', requireAdmin, async (request, response) => {
     try {
-        // Bütün müəllimlər
-        const [teachers] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || {
+            password: '',
+            name: adminUser,
+            role: 'admin',
+            allowedSubjs: null
+        };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+
+        // İcazəli fənlərin siyahısı
+        let adminSubjects = [];
+        if (isSuperAdmin) {
+            adminSubjects = ALL_SUBJECTS;
+        } else {
+            adminSubjects = adminInfo.allowedSubjs.map(id => ({ id: Number(id), name: SUBJS[id] || `Fənn ${id}` }));
+        }
+
+        // Seçilmiş fənni müəyyən edirik
+        let selectedSubj = 'all';
+        const querySubj = request.query.subj;
+
+        if (isSuperAdmin) {
+            if (querySubj && querySubj !== 'all' && SUBJS[Number(querySubj)]) {
+                selectedSubj = Number(querySubj);
+            } else {
+                selectedSubj = 'all';
+            }
+        } else {
+            // Fənn admini
+            if (adminInfo.allowedSubjs.length === 1) {
+                selectedSubj = adminInfo.allowedSubjs[0];
+            } else {
+                const parsed = Number(querySubj);
+                if (querySubj && adminInfo.allowedSubjs.includes(parsed)) {
+                    selectedSubj = parsed;
+                } else {
+                    selectedSubj = adminInfo.allowedSubjs[0];
+                }
+            }
+        }
+
+        // Fənn filtri ilə müəllimləri sorğulayırıq
+        let teachers = [];
+        if (selectedSubj === 'all') {
+            const [rows] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
+            teachers = rows;
+        } else {
+            const [rows] = await db.query('SELECT * FROM markers14 WHERE SUBJ = ? ORDER BY SAA ASC', [selectedSubj]);
+            teachers = rows;
+        }
+
         const teacherMap = {};
-        teachers.forEach(t => { teacherMap[t.FIN] = t; });
+        const allowedFinSet = new Set();
+        teachers.forEach(t => {
+            teacherMap[t.FIN] = t;
+            allowedFinSet.add(t.FIN);
+        });
 
-        // Bütün tamamlanmış imtahan sessiyaları
-        const [sessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
+        // Bütün tamamlanmış imtahan sessiyaları (seçilmiş müəllimlərə görə süzülür)
+        const [allSessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
+        const sessions = allSessions.filter(s => allowedFinSet.has(s.marker_fin));
 
-        // Bütün qiymətləndirmələr
-        const [allEvaluations] = await db.query('SELECT * FROM exam_evaluations ORDER BY session_id DESC, task_order ASC');
+        // Bütün qiymətləndirmələr (seçilmiş müəllimlərə görə süzülür)
+        const [allEvaluationsRaw] = await db.query('SELECT * FROM exam_evaluations ORDER BY session_id DESC, task_order ASC');
+        const allEvaluations = allEvaluationsRaw.filter(e => allowedFinSet.has(e.marker_fin));
 
-        // Bütün aktiv qaralamalar (Yadda saxlanılmış tapşırıqlar)
-        const [drafts] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts');
+        // Bütün aktiv qaralamalar (seçilmiş müəllimlərə görə süzülür)
+        const [allDraftsRaw] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts');
+        const drafts = allDraftsRaw.filter(d => allowedFinSet.has(d.marker_fin));
         const draftMap = {};
         for (const d of drafts) {
             if (!draftMap[d.marker_fin]) draftMap[d.marker_fin] = {};
@@ -940,7 +1060,8 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 changedTeachersMap[ev.marker_fin] = (changedTeachersMap[ev.marker_fin] || 0) + 1;
             }
 
-            const imgInfo = resolveTaskImages(ev.file_name, ev.stage, 9);
+            const t = teacherMap[ev.marker_fin] || { SAA: ev.marker_saa || ev.marker_fin, FIN: ev.marker_fin, SUBJ: 9 };
+            const imgInfo = resolveTaskImages(ev.file_name, ev.stage, t.SUBJ || 9);
 
             evalsBySession[ev.session_id].push({
                 ...ev,
@@ -1001,7 +1122,7 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 FIN: t.FIN,
                 SAA: t.SAA,
                 SUBJ: t.SUBJ,
-                SUBJ_NAME: SUBJS[t.SUBJ] || 'Coğrafiya',
+                SUBJ_NAME: SUBJS[t.SUBJ] || `Fənn ${t.SUBJ}`,
                 s1p1,
                 s1p2,
                 s2p1,
@@ -1039,7 +1160,7 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 fin: s.marker_fin,
                 saa: t.SAA,
                 subj: t.SUBJ,
-                subjName: SUBJS[t.SUBJ] || 'Coğrafiya',
+                subjName: SUBJS[t.SUBJ] || `Fənn ${t.SUBJ}`,
                 stage: s.stage,
                 part: s.part,
                 stageLabel,
@@ -1056,7 +1177,12 @@ app.get('/admin', requireAdmin, async (request, response) => {
         }
 
         response.render('admin-dashboard', {
-            adminUser: request.session.adminUser || 'admin',
+            adminUser,
+            adminName: adminInfo.name,
+            isSuperAdmin,
+            adminSubjects,
+            allSubjectsList: ALL_SUBJECTS,
+            selectedSubj,
             totalTeachers: teachers.length,
             s1p1Count,
             s1p2Count,
@@ -1076,21 +1202,59 @@ app.get('/admin', requireAdmin, async (request, response) => {
 // Admin Excel İxracı (Ballar və Cavablar Cədvəlinin Excel Faylına Yadda Saxlanması)
 app.get('/admin/export-excel', requireAdmin, async (request, response) => {
     try {
-        const { stage: filterStage, onlyChanged } = request.query;
+        const { stage: filterStage, onlyChanged, subj: querySubj } = request.query;
 
-        // Bütün müəllimlər
-        const [teachers] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+
+        let selectedSubj = 'all';
+        if (isSuperAdmin) {
+            if (querySubj && querySubj !== 'all' && SUBJS[Number(querySubj)]) {
+                selectedSubj = Number(querySubj);
+            } else {
+                selectedSubj = 'all';
+            }
+        } else {
+            if (adminInfo.allowedSubjs.length === 1) {
+                selectedSubj = adminInfo.allowedSubjs[0];
+            } else {
+                const parsed = Number(querySubj);
+                if (querySubj && adminInfo.allowedSubjs.includes(parsed)) {
+                    selectedSubj = parsed;
+                } else {
+                    selectedSubj = adminInfo.allowedSubjs[0];
+                }
+            }
+        }
+
+        let teachers = [];
+        if (selectedSubj === 'all') {
+            const [rows] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
+            teachers = rows;
+        } else {
+            const [rows] = await db.query('SELECT * FROM markers14 WHERE SUBJ = ? ORDER BY SAA ASC', [selectedSubj]);
+            teachers = rows;
+        }
+
         const teacherMap = {};
-        teachers.forEach(t => { teacherMap[t.FIN] = t; });
+        const allowedFinSet = new Set();
+        teachers.forEach(t => {
+            teacherMap[t.FIN] = t;
+            allowedFinSet.add(t.FIN);
+        });
 
-        // Bütün tamamlanmış sessiyalar
-        const [sessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
+        // Tamamlanmış sessiyalar (seçilmiş müəllimlərə görə süzülür)
+        const [allSessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
+        const sessions = allSessions.filter(s => allowedFinSet.has(s.marker_fin));
 
-        // Bütün qiymətləndirmələr
-        const [allEvaluations] = await db.query('SELECT * FROM exam_evaluations ORDER BY session_id DESC, task_order ASC');
+        // Qiymətləndirmələr (seçilmiş müəllimlərə görə süzülür)
+        const [allEvalsRaw] = await db.query('SELECT * FROM exam_evaluations ORDER BY session_id DESC, task_order ASC');
+        const allEvaluations = allEvalsRaw.filter(e => allowedFinSet.has(e.marker_fin));
 
-        // Bütün aktiv qaralamalar
-        const [drafts] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts');
+        // Qaralamalar (seçilmiş müəllimlərə görə süzülür)
+        const [allDraftsRaw] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts');
+        const drafts = allDraftsRaw.filter(d => allowedFinSet.has(d.marker_fin));
         const draftMap = {};
         for (const d of drafts) {
             if (!draftMap[d.marker_fin]) draftMap[d.marker_fin] = {};
@@ -1203,7 +1367,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                 'Sessiya №': s.id,
                 'Müəllimin FİN-i': s.marker_fin,
                 'Müəllimin S.A.A.': t.SAA,
-                'Fənn': SUBJS[t.SUBJ] || 'Coğrafiya',
+                'Fənn': SUBJS[t.SUBJ] || `Fənn ${t.SUBJ}`,
                 'Mərhələ': s.stage,
                 'Hissə': s.part,
                 'Mərhələ Təsviri': stageLabel,
@@ -1269,7 +1433,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             return {
                 'Müəllimin FİN-i': t.FIN,
                 'Müəllimin S.A.A.': t.SAA,
-                'Fənn': SUBJS[t.SUBJ] || 'Coğrafiya',
+                'Fənn': SUBJS[t.SUBJ] || `Fənn ${t.SUBJ}`,
                 'Mərhələ 1 (Hissə 1)': formatStatus(s1p1, draft_s1p1),
                 'Mərhələ 1 (Hissə 2)': formatStatus(s1p2, draft_s1p2),
                 'Mərhələ 2 (Hissə 1)': formatStatus(s2p1, draft_s2p1),
@@ -1306,7 +1470,8 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
         const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
 
         const dateStr = new Date().toISOString().substring(0, 10);
-        response.setHeader('Content-Disposition', `attachment; filename="dim_marker_ballar_${dateStr}.xlsx"`);
+        const subjTag = selectedSubj !== 'all' ? `_${SUBJS[selectedSubj] || selectedSubj}` : '';
+        response.setHeader('Content-Disposition', `attachment; filename="dim_marker_ballar${subjTag}_${dateStr}.xlsx"`);
         response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         response.send(buf);
 
@@ -1325,7 +1490,13 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             return response.status(404).json({ success: false, message: 'Müəllim tapılmadı.' });
         }
         const teacher = teachers[0];
-        teacher.SUBJ_NAME = SUBJS[teacher.SUBJ] || 'Coğrafiya';
+        teacher.SUBJ_NAME = SUBJS[teacher.SUBJ] || `Fənn ${teacher.SUBJ}`;
+
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        if (adminInfo.allowedSubjs !== null && !adminInfo.allowedSubjs.includes(teacher.SUBJ)) {
+            return response.status(403).json({ success: false, message: 'Bu fənnin markerinə baxmaq hüququnuz yoxdur.' });
+        }
 
         // Hər mərhələ və hissə üçün ən son tamamlanmış sessiyanın tapşırıqlarını gətiririk (təkrarlanmanın qarşısını alır)
         async function getLatestEvaluations(stage, part) {
@@ -1483,24 +1654,49 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
 // İmtahanın və ya fərdi müəllimin sıfırlanması
 app.post('/admin/api/reset', requireAdmin, async (request, response) => {
     try {
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
         const { target, fin } = request.body;
 
         if (target === 'all') {
-            await db.query('DELETE FROM exam_evaluations');
-            await db.query('DELETE FROM exam_sessions');
-            await db.query('DELETE FROM exam_drafts');
-            await db.query('DELETE FROM logs');
-            await db.query(`
-                INSERT INTO exam_resets (marker_fin, reset_at)
-                VALUES ('__ALL__', CURRENT_TIMESTAMP)
-                ON DUPLICATE KEY UPDATE reset_at = CURRENT_TIMESTAMP
-            `);
-            console.log('Admin bütün imtahan nəticələrini və yadda saxlanılan tapşırıqları sıfırladı.');
-            return response.json({
-                success: true,
-                message: 'Bütün müəllimlərin imtahan nəticələri və yadda saxlanılan bütün tapşırıqları (qaralamalar) uğurla silindi və sıfırlandı!'
-            });
+            if (!isSuperAdmin) {
+                // Yalnız öz fənlərinin müəllimlərini sıfırlayırıq
+                const [mRows] = await db.query('SELECT FIN FROM markers14 WHERE SUBJ IN (?)', [adminInfo.allowedSubjs]);
+                const fins = mRows.map(r => r.FIN);
+                if (fins.length > 0) {
+                    await db.query('DELETE FROM exam_evaluations WHERE marker_fin IN (?)', [fins]);
+                    await db.query('DELETE FROM exam_sessions WHERE marker_fin IN (?)', [fins]);
+                    await db.query('DELETE FROM exam_drafts WHERE marker_fin IN (?)', [fins]);
+                }
+                console.log(`Admin (${adminUser}) öz fənləri üzrə imtahan nəticələrini sıfırladı.`);
+                return response.json({
+                    success: true,
+                    message: 'Sizin cavabdeh olduğunuz fənn(lər) üzrə bütün müəllimlərin imtahan nəticələri və qaralamaları uğurla sıfırlandı!'
+                });
+            } else {
+                await db.query('DELETE FROM exam_evaluations');
+                await db.query('DELETE FROM exam_sessions');
+                await db.query('DELETE FROM exam_drafts');
+                await db.query('DELETE FROM logs');
+                await db.query(`
+                    INSERT INTO exam_resets (marker_fin, reset_at)
+                    VALUES ('__ALL__', CURRENT_TIMESTAMP)
+                    ON DUPLICATE KEY UPDATE reset_at = CURRENT_TIMESTAMP
+                `);
+                console.log('Super Admin bütün imtahan nəticələrini və yadda saxlanılan tapşırıqları sıfırladı.');
+                return response.json({
+                    success: true,
+                    message: 'Bütün müəllimlərin imtahan nəticələri və yadda saxlanılan bütün tapşırıqları (qaralamalar) uğurla silindi və sıfırlandı!'
+                });
+            }
         } else if (target === 'teacher' && fin) {
+            if (!isSuperAdmin) {
+                const [tCheck] = await db.query('SELECT SUBJ FROM markers14 WHERE FIN = ?', [fin]);
+                if (tCheck.length > 0 && !adminInfo.allowedSubjs.includes(tCheck[0].SUBJ)) {
+                    return response.status(403).json({ success: false, message: 'Bu fənnin müəllimini sıfırlamaq hüququnuz yoxdur.' });
+                }
+            }
             await db.query('DELETE FROM exam_evaluations WHERE marker_fin = ?', [fin]);
             await db.query('DELETE FROM exam_sessions WHERE marker_fin = ?', [fin]);
             await db.query('DELETE FROM exam_drafts WHERE marker_fin = ?', [fin]);
@@ -1509,7 +1705,7 @@ app.post('/admin/api/reset', requireAdmin, async (request, response) => {
                 VALUES (?, CURRENT_TIMESTAMP)
                 ON DUPLICATE KEY UPDATE reset_at = CURRENT_TIMESTAMP
             `, [fin]);
-            console.log(`Admin FİN: ${fin} olan müəllimin imtahanını və yadda saxlanılan tapşırıqlarını sıfırladı.`);
+            console.log(`Admin (${adminUser}) FİN: ${fin} olan müəllimin imtahanını və yadda saxlanılan tapşırıqlarını sıfırladı.`);
             return response.json({
                 success: true,
                 message: `FİN: ${fin} olan müəllimin imtahan nəticələri və yadda saxlanılan bütün tapşırıqları (qaralamalar) uğurla silindi və sıfırlandı!`
@@ -1520,6 +1716,125 @@ app.post('/admin/api/reset', requireAdmin, async (request, response) => {
     } catch (err) {
         console.error('Sıfırlama xətası:', err);
         response.status(500).json({ success: false, message: 'Sıfırlama zamanı xəta baş verdi: ' + err.message });
+    }
+});
+
+// Yeni Marker əlavə edilməsi
+app.post('/admin/api/marker/add', requireAdmin, async (request, response) => {
+    try {
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+
+        let { fin, saa, subj } = request.body;
+        const cleanFin = String(fin || '').trim().toUpperCase();
+        const cleanSaa = String(saa || '').trim();
+
+        if (!cleanFin || cleanFin.length !== 7) {
+            return response.status(400).json({ success: false, message: 'FİN mütləq dəqiq 7 simvoldan ibarət olmalıdır.' });
+        }
+        if (!cleanSaa) {
+            return response.status(400).json({ success: false, message: 'Soyad, Ad və Ata adı mütləq daxil edilməlidir.' });
+        }
+
+        // Fənnin təyin edilməsi və yoxlanması
+        let targetSubj;
+        if (isSuperAdmin) {
+            const parsedSubj = Number(subj);
+            if (!parsedSubj || !SUBJS[parsedSubj]) {
+                return response.status(400).json({ success: false, message: 'Düzgün fənn seçilməlidir.' });
+            }
+            targetSubj = parsedSubj;
+        } else {
+            const allowed = adminInfo.allowedSubjs || [9];
+            if (allowed.length === 1) {
+                targetSubj = allowed[0];
+            } else {
+                const parsedSubj = Number(subj);
+                if (parsedSubj && allowed.includes(parsedSubj)) {
+                    targetSubj = parsedSubj;
+                } else {
+                    targetSubj = allowed[0];
+                }
+            }
+        }
+
+        // Eyni FİN-in olub olmadığını yoxlayırıq
+        const [existing] = await db.query('SELECT FIN, SAA, SUBJ FROM markers14 WHERE FIN = ?', [cleanFin]);
+        if (existing.length > 0) {
+            return response.status(400).json({
+                success: false,
+                message: `Bu FİN (${cleanFin}) artıq sistemdə mövcuddur: ${existing[0].SAA} (${SUBJS[existing[0].SUBJ] || 'Fənn ' + existing[0].SUBJ})`
+            });
+        }
+
+        await db.query(
+            'INSERT INTO markers14 (FIN, SAA, SUBJ, STATE) VALUES (?, ?, ?, 1)',
+            [cleanFin, cleanSaa, targetSubj]
+        );
+
+        console.log(`Admin (${adminUser}) yeni marker əlavə etdi: ${cleanFin} - ${cleanSaa} (Fənn: ${SUBJS[targetSubj]})`);
+
+        return response.json({
+            success: true,
+            message: `Marker ${cleanSaa} (${cleanFin}) uğurla əlavə edildi!`,
+            marker: {
+                FIN: cleanFin,
+                SAA: cleanSaa,
+                SUBJ: targetSubj,
+                SUBJ_NAME: SUBJS[targetSubj]
+            }
+        });
+    } catch (err) {
+        console.error('Marker əlavə edilərkən xəta:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
+    }
+});
+
+// Markerin silinməsi
+app.post('/admin/api/marker/delete', requireAdmin, async (request, response) => {
+    try {
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+
+        const { fin } = request.body;
+        const cleanFin = String(fin || '').trim().toUpperCase();
+
+        if (!cleanFin) {
+            return response.status(400).json({ success: false, message: 'FİN daxil edilməyib.' });
+        }
+
+        const [existing] = await db.query('SELECT * FROM markers14 WHERE FIN = ?', [cleanFin]);
+        if (existing.length === 0) {
+            return response.status(404).json({ success: false, message: 'Marker tapılmadı.' });
+        }
+
+        const marker = existing[0];
+
+        // Səlahiyyət yoxlanışı
+        if (!isSuperAdmin) {
+            if (!adminInfo.allowedSubjs || !adminInfo.allowedSubjs.includes(marker.SUBJ)) {
+                return response.status(403).json({ success: false, message: 'Bu fənnin markerini silmək hüququnuz yoxdur.' });
+            }
+        }
+
+        // Marker və əlaqəli bütün imtahan məlumatlarını silirik
+        await db.query('DELETE FROM markers14 WHERE FIN = ?', [cleanFin]);
+        await db.query('DELETE FROM exam_evaluations WHERE marker_fin = ?', [cleanFin]);
+        await db.query('DELETE FROM exam_sessions WHERE marker_fin = ?', [cleanFin]);
+        await db.query('DELETE FROM exam_drafts WHERE marker_fin = ?', [cleanFin]);
+        await db.query('DELETE FROM exam_resets WHERE marker_fin = ?', [cleanFin]);
+
+        console.log(`Admin (${adminUser}) markeri sildi: ${cleanFin} - ${marker.SAA} (Fənn: ${SUBJS[marker.SUBJ]})`);
+
+        return response.json({
+            success: true,
+            message: `Marker ${marker.SAA} (${cleanFin}) və onun bütün imtahan məlumatları uğurla silindi.`
+        });
+    } catch (err) {
+        console.error('Marker silinərkən xəta:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
     }
 });
 // Mövcud etalon Excel faylını (encoder.xlsx) yükləmək üçün marşrut

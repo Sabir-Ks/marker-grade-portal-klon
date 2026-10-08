@@ -188,8 +188,18 @@ hostname -I
 
 * **Admin Paneli:**
   Brauzerdə açın: `http://192.168.1.50:8080/admin/login`
-  İstifadəçi adı: `admin`
-  Şifrə: `dim2026` və ya `admin123`
+
+  | Admin İstifadəçi Adı | Şifrə | Cavabdeh Olduğu Fənlər |
+  | :--- | :--- | :--- |
+  | `aydin.dim14` | `aydin14` | **Bütün Fənlər** (Super Admin) |
+  | `orxan.dim15` | `orxan15` | Coğrafiya |
+  | `sevda.dim17` | `sevda17` | Kimya, Biologiya |
+  | `imameli.dim19` | `imameli19` | Riyaziyyat, Fizika, İnformatika |
+  | `aysel.dim22` | `aysel22` | İngilis dili |
+  | `lala.dim29` | `lala29` | Rus dili |
+  | `turkan.dim30` | `turkan30` | Rus dili |
+
+  *Qeyd: Birdən çox fənnə baxan adminlər naviqasiyadakı kombo menyudan fənlər arasında keçid edə bilərlər.*
 
 ---
 

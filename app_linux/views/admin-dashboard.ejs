@@ -575,6 +575,85 @@
             background: #fee2e2;
         }
 
+        .btn-action-delete {
+            background: #ffffff;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 6px;
+        }
+
+        .btn-action-delete:hover {
+            background: #dc2626;
+            color: white;
+        }
+
+        .btn-add-marker {
+            background: #16a34a;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-add-marker:hover {
+            background: #15803d;
+            box-shadow: 0 2px 6px rgba(22, 163, 74, 0.3);
+        }
+
+        .subj-selector-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.12);
+            padding: 4px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .subj-selector-label {
+            font-size: 13px;
+            color: #e2e8f0;
+            font-weight: 600;
+        }
+
+        .admin-subj-select {
+            background: #0f172a;
+            color: #ffffff;
+            border: 1px solid #3b82f6;
+            padding: 5px 12px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .admin-subj-select:hover, .admin-subj-select:focus {
+            background: #1e293b;
+            border-color: #60a5fa;
+        }
+
+        .subj-badge {
+            background: rgba(59, 130, 246, 0.25) !important;
+            border: 1px solid rgba(59, 130, 246, 0.4);
+            color: #93c5fd;
+        }
+
         /* Əsas Cədvəl Tab Navigasiyası */
         .main-tabs-nav {
             display: flex;
@@ -1371,12 +1450,34 @@
         </div>
 
         <div class="nav-actions">
+            <!-- Subject navigation combo or badge -->
+            <% if (adminSubjects && adminSubjects.length > 1) { %>
+                <div class="subj-selector-container">
+                    <label for="adminSubjSelect" class="subj-selector-label">📚 Fənn:</label>
+                    <select id="adminSubjSelect" class="admin-subj-select" onchange="onAdminSubjChange(this.value)">
+                        <% if (isSuperAdmin) { %>
+                            <option value="all" <%= selectedSubj === 'all' ? 'selected' : '' %>>🌐 Bütün Fənlər</option>
+                        <% } %>
+                        <% adminSubjects.forEach(s => { %>
+                            <option value="<%= s.id %>" <%= String(selectedSubj) === String(s.id) ? 'selected' : '' %>>
+                                <%= s.name %>
+                            </option>
+                        <% }); %>
+                    </select>
+                </div>
+            <% } else if (adminSubjects && adminSubjects.length === 1) { %>
+                <div class="admin-badge subj-badge">
+                    <span>📚 Fənn:</span>
+                    <strong><%= adminSubjects[0].name %></strong>
+                </div>
+            <% } %>
+
             <button type="button" class="btn-nav-upload" onclick="openUploadEncoderModal()" title="Etalon balları və rəyləri Excel (.xlsx) ilə yenilə">
                 <span>📊</span> Etalon Qeydləri Yenilə (.xlsx)
             </button>
             <div class="admin-badge">
-                <span>👤 Administrator:</span>
-                <strong><%= adminUser %></strong>
+                <span>👤</span>
+                <strong><%= typeof adminName !== 'undefined' && adminName ? adminName : adminUser %></strong>
             </div>
             <a href="/admin/logout" class="btn-logout">Çıxış</a>
         </div>
@@ -1395,7 +1496,7 @@
                 <button type="button" class="btn-upload-excel" onclick="openUploadEncoderModal()" title="Etalon balları və rəyləri Excel (.xlsx) ilə yenilə">
                     <span>📊</span> Etalon Qeydləri Yenilə (.xlsx)
                 </button>
-                <a href="/admin/export-excel" class="btn-export-excel" title="Bütün ballar cədvəlini və müqayisələri Excel faylı kimi yüklə">
+                <a href="/admin/export-excel?subj=<%= selectedSubj %>" class="btn-export-excel" title="Bütün ballar cədvəlini və müqayisələri Excel faylı kimi yüklə">
                     <span>📥</span> Excel-ə Saxla (.xlsx)
                 </a>
                 <button type="button" class="btn-reset-all" onclick="confirmResetAll()">
@@ -1470,7 +1571,10 @@
                     <span style="font-size: 12px; color: #64748b; margin-left: 8px;">(Cəmi: <%= teachers.length %> nəfər)</span>
                 </div>
 
-                <div>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <button type="button" class="btn-add-marker" onclick="openAddMarkerModal()" title="Yeni müəllim / marker əlavə et">
+                        <span>➕</span> Yeni Marker Əlavə Et
+                    </button>
                     <input type="text" id="teacherSearch" class="search-input" placeholder="FİN və ya Ad Soyad ilə axtar..." onkeyup="filterTeachers()">
                 </div>
             </div>
@@ -1558,8 +1662,11 @@
                                             Sıfırla
                                         </button>
                                     <% } else { %>
-                                        <span style="font-size: 12px; color: #94a3b8;">Hələ başlamayıb</span>
+                                        <span style="font-size: 12px; color: #94a3b8; margin-right: 6px;">Hələ başlamayıb</span>
                                     <% } %>
+                                    <button type="button" class="btn-action-delete" onclick="confirmDeleteMarker('<%= t.FIN %>', '<%= t.SAA %>')" title="Markeri sistemdən sil">
+                                        🗑️ Sil
+                                    </button>
                                 </td>
                             </tr>
                         <% }); %>
@@ -1948,6 +2055,85 @@
                     <span>🚀</span> Balları və Rəyləri Yenilə
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- YENİ MARKER ƏLAVƏ ET MODAL -->
+    <div id="addMarkerModal" class="modal-overlay" onclick="if(event.target === this) closeAddMarkerModal();">
+        <div class="modal-dialog" style="max-width: 500px;">
+            <div class="modal-header" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+                <div class="modal-title">
+                    <h3 style="color: white; font-size: 17px; display: flex; align-items: center; gap: 8px;">
+                        <span>➕</span> Yeni Marker Əlavə Et
+                    </h3>
+                </div>
+                <button type="button" class="modal-close" onclick="closeAddMarkerModal()">✕</button>
+            </div>
+            <form id="addMarkerForm" onsubmit="submitAddMarker(event)">
+                <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+                    <div>
+                        <label for="newMarkerFin" style="display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #1e293b;">
+                            FİN Kodu <span style="color: #dc2626;">*</span> (Dəqiq 7 simvol)
+                        </label>
+                        <input type="text" id="newMarkerFin" name="fin" maxlength="7" required
+                               placeholder="Məs: 7ABC123"
+                               style="width: 100%; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 14px; text-transform: uppercase; font-family: monospace; letter-spacing: 1px;">
+                        <small style="color: #64748b; font-size: 11.5px; display: block; margin-top: 4px;">Şəxsiyyət vəsiqəsinin 7 simvollu FİN kodu.</small>
+                    </div>
+
+                    <div>
+                        <label for="newMarkerSaa" style="display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #1e293b;">
+                            S.A.A. (Soyad, Ad, Ata adı) <span style="color: #dc2626;">*</span>
+                        </label>
+                        <input type="text" id="newMarkerSaa" name="saa" maxlength="50" required
+                               placeholder="Məs: Əliyev Vəli Həsən"
+                               style="width: 100%; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 14px;">
+                    </div>
+
+                    <div>
+                        <label for="newMarkerSubj" style="display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #1e293b;">
+                            Fənn <span style="color: #dc2626;">*</span>
+                        </label>
+                        <% if (isSuperAdmin) { %>
+                            <!-- Hamı üçün admin: fənn seçimi sütunu/seçimi -->
+                            <select id="newMarkerSubj" name="subj" required
+                                    style="width: 100%; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: white; font-weight: 600;">
+                                <% allSubjectsList.forEach(s => { %>
+                                    <option value="<%= s.id %>" <%= (String(selectedSubj) === String(s.id)) ? 'selected' : '' %>>
+                                        <%= s.name %>
+                                    </option>
+                                <% }); %>
+                            </select>
+                            <small style="color: #2563eb; font-size: 11.5px; display: block; margin-top: 4px;">Bütün fənlər üzrə admin olduğunuz üçün fənni seçə bilərsiniz.</small>
+                        <% } else if (adminSubjects && adminSubjects.length > 1) { %>
+                            <!-- Birdən çox fənni olan admin: cari səhifəyə görə təyin olunur -->
+                            <select id="newMarkerSubj" name="subj" required
+                                    style="width: 100%; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: white; font-weight: 600;">
+                                <% adminSubjects.forEach(s => { %>
+                                    <option value="<%= s.id %>" <%= (String(selectedSubj) === String(s.id)) ? 'selected' : '' %>>
+                                        <%= s.name %>
+                                    </option>
+                                <% }); %>
+                            </select>
+                            <small style="color: #64748b; font-size: 11.5px; display: block; margin-top: 4px;">Cari aktiv fənninizə əsasən avtomatik təyin edilmişdir.</small>
+                        <% } else if (adminSubjects && adminSubjects.length === 1) { %>
+                            <!-- Yalnız 1 fənni olan admin: avtomatik həmin fənn -->
+                            <input type="hidden" id="newMarkerSubj" name="subj" value="<%= adminSubjects[0].id %>">
+                            <input type="text" value="<%= adminSubjects[0].name %>" disabled
+                                   style="width: 100%; padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 14px; background: #f8fafc; color: #475569; font-weight: 700;">
+                            <small style="color: #64748b; font-size: 11.5px; display: block; margin-top: 4px;">Marker avtomatik olaraq <%= adminSubjects[0].name %> fənninə təhkim edilir.</small>
+                        <% } %>
+                    </div>
+
+                    <div id="addMarkerError" style="display: none; padding: 10px 14px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; font-size: 13px;"></div>
+                </div>
+                <div class="modal-footer" style="padding: 16px 24px; background: #f8fafc; border-top: 1px solid var(--slate-200); display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" class="btn-cancel" onclick="closeAddMarkerModal()">İmtina</button>
+                    <button type="submit" id="btnSubmitAddMarker" class="btn-submit-upload" style="background: #16a34a; border-color: #16a34a;">
+                        <span>✓</span> Yadda Saxla
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -2719,6 +2905,121 @@
                 progressBox.style.display = 'none';
                 btnSubmit.disabled = false;
                 alert('Fayl oxunarkən xəta: ' + err.message);
+            }
+        }
+
+        // ==================== FƏNN SEÇİMİ VƏ MARKER İDARƏETMƏSİ ====================
+        function onAdminSubjChange(val) {
+            window.location.href = '/admin?subj=' + encodeURIComponent(val);
+        }
+
+        function openAddMarkerModal() {
+            const form = document.getElementById('addMarkerForm');
+            if (form) form.reset();
+            const errBox = document.getElementById('addMarkerError');
+            if (errBox) errBox.style.display = 'none';
+            const modal = document.getElementById('addMarkerModal');
+            if (modal) modal.classList.add('active');
+            setTimeout(() => {
+                const finInput = document.getElementById('newMarkerFin');
+                if (finInput) finInput.focus();
+            }, 100);
+        }
+
+        function closeAddMarkerModal() {
+            const modal = document.getElementById('addMarkerModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        async function submitAddMarker(e) {
+            e.preventDefault();
+            const finInput = document.getElementById('newMarkerFin');
+            const saaInput = document.getElementById('newMarkerSaa');
+            const subjInput = document.getElementById('newMarkerSubj');
+            const errBox = document.getElementById('addMarkerError');
+            const submitBtn = document.getElementById('btnSubmitAddMarker');
+
+            const fin = (finInput.value || '').trim().toUpperCase();
+            const saa = (saaInput.value || '').trim();
+            const subj = subjInput ? subjInput.value : '';
+
+            if (errBox) errBox.style.display = 'none';
+
+            if (fin.length !== 7) {
+                if (errBox) {
+                    errBox.textContent = 'FİN mütləq dəqiq 7 simvol olmalıdır!';
+                    errBox.style.display = 'block';
+                }
+                finInput.focus();
+                return;
+            }
+
+            if (!saa) {
+                if (errBox) {
+                    errBox.textContent = 'Soyad, Ad və Ata adı daxil edilməlidir!';
+                    errBox.style.display = 'block';
+                }
+                saaInput.focus();
+                return;
+            }
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span>⏳</span> Yadda saxlanılır...';
+            }
+
+            try {
+                const response = await fetch('/admin/api/marker/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fin, saa, subj })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    alert(data.message || 'Yeni marker uğurla əlavə edildi!');
+                    closeAddMarkerModal();
+                    window.location.reload();
+                } else {
+                    if (errBox) {
+                        errBox.textContent = data.message || 'Xəta baş verdi.';
+                        errBox.style.display = 'block';
+                    }
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<span>✓</span> Yadda Saxla';
+                    }
+                }
+            } catch (err) {
+                if (errBox) {
+                    errBox.textContent = 'Serverlə əlaqə xətası: ' + err.message;
+                    errBox.style.display = 'block';
+                }
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<span>✓</span> Yadda Saxla';
+                }
+            }
+        }
+
+        async function confirmDeleteMarker(fin, saa) {
+            if (!confirm(`DİQQƏT: "${saa}" (${fin}) adlı markeri sistemdən silmək istədiyinizdən əminsiniz?\n\nBu əməliyyat geri qaytarılmır və bu markerin bütün imtahan nəticələri və qaralamaları da silinəcək.`)) {
+                return;
+            }
+            try {
+                const response = await fetch('/admin/api/marker/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fin })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    alert(result.message || 'Marker uğurla silindi.');
+                    window.location.reload();
+                } else {
+                    alert('Xəta: ' + (result.message || 'Silmək mümkün olmadı.'));
+                }
+            } catch (err) {
+                alert('Serverlə əlaqə xətası: ' + err.message);
             }
         }
     </script>
