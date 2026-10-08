@@ -173,12 +173,139 @@ async function initDatabase() {
                 UNIQUE KEY uq_reset_marker (marker_fin)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS exam_tasks (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                subj INT NOT NULL,
+                exam VARCHAR(50) NOT NULL,
+                task_number VARCHAR(50) NOT NULL,
+                task_order INT DEFAULT 1,
+                question_image VARCHAR(255),
+                meyar_image VARCHAR(255),
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_subj_exam_task (subj, exam, task_number)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+
+        await db.query(`
+            CREATE TABLE IF NOT EXISTS student_works (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                task_id INT,
+                subj INT NOT NULL,
+                exam VARCHAR(50) NOT NULL,
+                task_number VARCHAR(50) NOT NULL,
+                stage INT NOT NULL,
+                pupil_code VARCHAR(50),
+                file_name VARCHAR(255) NOT NULL,
+                image_path VARCHAR(255),
+                real_score DECIMAL(5,2) DEFAULT NULL,
+                etalon_note TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_subj_stage (subj, stage),
+                INDEX idx_exam_task (exam, task_number)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        `);
+
         console.log('MySQL cədvəlləri hazırdır.');
+        await refreshExamTasksMap();
     } catch (err) {
         console.error('Verilənlər bazası inisializasiya xətası:', err);
     }
 }
 initDatabase();
+
+// In-memory exam_tasks map
+let examTasksMap = {};
+async function refreshExamTasksMap() {
+    try {
+        const [rows] = await db.query('SELECT * FROM exam_tasks');
+        const map = {};
+        for (const r of rows) {
+            map[`${r.subj}_${r.exam}_${r.task_number}`] = r;
+        }
+        examTasksMap = map;
+    } catch (e) {
+        examTasksMap = {};
+    }
+}
+
+// Yoxlama işlərinin encoder.xlsx və encoderNotesCache ilə sinxronizasiyası
+function syncWorkWithEncoderExcel(action, work) {
+    try {
+        const excelPath = path.join(__dirname, 'encoder.xlsx');
+        if (!fsSync.existsSync(excelPath)) return;
+
+        let wb = xlsx.readFile(excelPath);
+        const examSheet = String(work.exam || '214');
+        const aid = String(work.pupil_code || work.aid || '').trim();
+        if (!aid) return;
+
+        if (action === 'delete') {
+            if (encoderNotesCache && encoderNotesCache[aid]) {
+                delete encoderNotesCache[aid];
+            }
+            let modified = false;
+            for (const s of wb.SheetNames) {
+                if (s.toLowerCase() === 'sheet1') continue;
+                const sheet = wb.Sheets[s];
+                const rows = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+                const filtered = rows.filter((r, idx) => idx === 0 || String(r[0]).trim() !== aid);
+                if (filtered.length !== rows.length) {
+                    wb.Sheets[s] = xlsx.utils.aoa_to_sheet(filtered);
+                    modified = true;
+                }
+            }
+            if (modified) {
+                xlsx.writeFile(wb, excelPath);
+            }
+        } else if (action === 'upsert') {
+            if (!wb.SheetNames.includes(examSheet)) {
+                wb.SheetNames.push(examSheet);
+                wb.Sheets[examSheet] = xlsx.utils.aoa_to_sheet([['AID', 'Pupilcode', 'SubjN', 'EsasSual', 'Result', 'Qeyd']]);
+            }
+            const sheet = wb.Sheets[examSheet];
+            const rows = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+            let found = false;
+            for (let i = 1; i < rows.length; i++) {
+                if (String(rows[i][0]).trim() === aid) {
+                    rows[i][1] = aid;
+                    rows[i][2] = work.subj;
+                    rows[i][3] = work.task_number;
+                    rows[i][4] = (work.real_score !== undefined && work.real_score !== null) ? Number(work.real_score) : '';
+                    rows[i][5] = (work.stage === 1 && work.etalon_note) ? String(work.etalon_note).trim() : '';
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                rows.push([
+                    aid,
+                    aid,
+                    work.subj,
+                    work.task_number,
+                    (work.real_score !== undefined && work.real_score !== null) ? Number(work.real_score) : '',
+                    (work.stage === 1 && work.etalon_note) ? String(work.etalon_note).trim() : ''
+                ]);
+            }
+            wb.Sheets[examSheet] = xlsx.utils.aoa_to_sheet(rows);
+            xlsx.writeFile(wb, excelPath);
+
+            if (!encoderNotesCache) encoderNotesCache = {};
+            encoderNotesCache[aid] = {
+                sheet: examSheet,
+                aid: aid,
+                pupilcode: aid,
+                subj: work.subj,
+                esasSual: work.task_number,
+                result: (work.real_score !== undefined && work.real_score !== null) ? String(work.real_score) : '',
+                note: (work.stage === 1 && work.etalon_note) ? String(work.etalon_note).trim() : ''
+            };
+        }
+    } catch (err) {
+        console.error('syncWorkWithEncoderExcel xətası:', err);
+    }
+}
 
 // encoder.xlsx faylından etalon qeydlərinin oxunması
 let encoderNotesCache = null;
@@ -293,14 +420,21 @@ function buildTaskFromFilename(file, urlPrefix, user) {
     const question = parts[2] || '58';
     const qIndex = (question === '58') ? 1 : (question === '59') ? 2 : (question === '60') ? 3 : (parseInt(question, 10) || 1);
 
-    const meyarFolder = path.join(__dirname, 'public', 'image_meyar', String(user.SUBJ || '9'), String(exam));
-    const qFolder = path.join(__dirname, 'public', 'image_question', String(user.SUBJ || '9'), String(exam));
+    const subjKey = String(user.SUBJ || '9');
+    const cachedTask = examTasksMap[`${subjKey}_${exam}_${question}`];
+    let meyarImage = cachedTask && cachedTask.meyar_image ? cachedTask.meyar_image : null;
+    let questionImage = cachedTask && cachedTask.question_image ? cachedTask.question_image : null;
 
-    const meyarFile = getMatchingFile(meyarFolder, qIndex, question);
-    const qFile = getMatchingFile(qFolder, qIndex, question);
-
-    const meyarImage = meyarFile ? `/public/image_meyar/${user.SUBJ || '9'}/${exam}/${encodeURIComponent(meyarFile)}` : '/public/image_meyar/1.jpg';
-    const questionImage = qFile ? `/public/image_question/${user.SUBJ || '9'}/${exam}/${encodeURIComponent(qFile)}` : '/public/image_question/sual_Страница_1.jpg';
+    if (!meyarImage) {
+        const meyarFolder = path.join(__dirname, 'public', 'image_meyar', subjKey, String(exam));
+        const meyarFile = getMatchingFile(meyarFolder, qIndex, question);
+        meyarImage = meyarFile ? `/public/image_meyar/${subjKey}/${exam}/${encodeURIComponent(meyarFile)}` : '/public/image_meyar/1.jpg';
+    }
+    if (!questionImage) {
+        const qFolder = path.join(__dirname, 'public', 'image_question', subjKey, String(exam));
+        const qFile = getMatchingFile(qFolder, qIndex, question);
+        questionImage = qFile ? `/public/image_question/${subjKey}/${exam}/${encodeURIComponent(qFile)}` : '/public/image_question/sual_Страница_1.jpg';
+    }
 
     return {
         path: `${urlPrefix}/${file}`,
@@ -353,14 +487,20 @@ function resolveTaskImages(fileName, stage, subj = 9) {
     }
 
     // 2. Meyar və sual şəkillərini təyin edirik
-    const meyarFolder = path.join(__dirname, 'public', 'image_meyar', subjStr, String(exam));
-    const qFolder = path.join(__dirname, 'public', 'image_question', subjStr, String(exam));
+    const cachedTask = examTasksMap[`${subjStr}_${exam}_${question}`];
+    let meyarImage = cachedTask && cachedTask.meyar_image ? cachedTask.meyar_image : null;
+    let questionImage = cachedTask && cachedTask.question_image ? cachedTask.question_image : null;
 
-    const meyarFile = getMatchingFile(meyarFolder, qIndex, question);
-    const qFile = getMatchingFile(qFolder, qIndex, question);
-
-    const meyarImage = meyarFile ? `/public/image_meyar/${subjStr}/${exam}/${encodeURIComponent(meyarFile)}` : '/public/image_meyar/1.jpg';
-    const questionImage = qFile ? `/public/image_question/${subjStr}/${exam}/${encodeURIComponent(qFile)}` : '/public/image_question/sual_Страница_1.jpg';
+    if (!meyarImage) {
+        const meyarFolder = path.join(__dirname, 'public', 'image_meyar', subjStr, String(exam));
+        const meyarFile = getMatchingFile(meyarFolder, qIndex, question);
+        meyarImage = meyarFile ? `/public/image_meyar/${subjStr}/${exam}/${encodeURIComponent(meyarFile)}` : '/public/image_meyar/1.jpg';
+    }
+    if (!questionImage) {
+        const qFolder = path.join(__dirname, 'public', 'image_question', subjStr, String(exam));
+        const qFile = getMatchingFile(qFolder, qIndex, question);
+        questionImage = qFile ? `/public/image_question/${subjStr}/${exam}/${encodeURIComponent(qFile)}` : '/public/image_question/sual_Страница_1.jpg';
+    }
 
     return {
         actualImagePath,
@@ -632,8 +772,22 @@ app.get('/exam', async (request, response) => {
                     urlPrefix = '/public/image_data/1';
                 }
 
-                const allFiles = (await fs.readdir(folder1)).filter(f => f.toLowerCase().endsWith('.jpg'));
-                const selectedFiles = getRandomSample(allFiles, 5);
+                let workFiles = [];
+                try {
+                    const [swRows] = await db.query(
+                        'SELECT file_name FROM student_works WHERE subj = ? AND stage = 1',
+                        [user.SUBJ || 9]
+                    );
+                    if (swRows.length > 0) {
+                        workFiles = swRows.map(r => r.file_name);
+                    }
+                } catch (e) {}
+
+                if (workFiles.length === 0 && fsSync.existsSync(folder1)) {
+                    workFiles = (await fs.readdir(folder1)).filter(f => f.toLowerCase().endsWith('.jpg'));
+                }
+
+                const selectedFiles = getRandomSample(workFiles, 5);
 
                 tasks = selectedFiles.map(file => buildTaskFromFilename(file, urlPrefix, user));
                 request.session.activeTasks = { stage: 1, part: 1, tasks };
@@ -687,8 +841,22 @@ app.get('/exam', async (request, response) => {
                     urlPrefix = `/public/image_data/2/${user.SUBJ || '9'}`;
                 }
 
-                const allFiles = (await fs.readdir(folder2)).filter(f => f.toLowerCase().endsWith('.jpg'));
-                const selectedFiles = getRandomSample(allFiles, 25);
+                let workFiles = [];
+                try {
+                    const [swRows] = await db.query(
+                        'SELECT file_name FROM student_works WHERE subj = ? AND stage = 2',
+                        [user.SUBJ || 9]
+                    );
+                    if (swRows.length > 0) {
+                        workFiles = swRows.map(r => r.file_name);
+                    }
+                } catch (e) {}
+
+                if (workFiles.length === 0 && fsSync.existsSync(folder2)) {
+                    workFiles = (await fs.readdir(folder2)).filter(f => f.toLowerCase().endsWith('.jpg'));
+                }
+
+                const selectedFiles = getRandomSample(workFiles, 25);
 
                 tasks = selectedFiles.map(file => buildTaskFromFilename(file, urlPrefix, user));
                 request.session.activeTasks = { stage: 2, part: 1, tasks };
@@ -899,6 +1067,14 @@ function requireAdmin(request, response, next) {
         return next();
     }
     response.redirect('/admin/login');
+}
+
+// Admin və ya müəllim hüquqlarını yoxlayan middleware (Tapşırıqların idarəsi üçün)
+function requireAdminOrTeacher(request, response, next) {
+    if (request.session && (request.session.isAdmin || request.session.user)) {
+        return next();
+    }
+    return response.status(401).json({ success: false, message: 'İcazə verilmədi. Zəhmət olmasa sistemə daxil olun.' });
 }
 
 // Admin giriş səhifəsi
@@ -2089,6 +2265,263 @@ app.post('/admin/api/upload-encoder', requireAdmin, async (request, response) =>
     } catch (err) {
         console.error('Etalon faylı yüklənərkən xəta:', err);
         response.status(500).json({ success: false, message: 'Fayl emal edilərkən xəta baş verdi: ' + err.message });
+    }
+});
+
+// ==================== TAPŞIRIQLAR VƏ YOXLAMA İŞLƏRİ İDARƏETMƏSİ ====================
+
+// 1. Bütün tapşırıqlar və yoxlama işləri məlumatlarını əldə etmək
+app.get('/api/tasks-manager/data', requireAdminOrTeacher, async (request, response) => {
+    try {
+        const adminUser = request.session.adminUser;
+        const user = request.session.user;
+
+        let allowedSubjs = null;
+        let currentSubj = 9;
+
+        if (adminUser) {
+            const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+            allowedSubjs = adminInfo.allowedSubjs;
+            if (allowedSubjs && allowedSubjs.length > 0) {
+                currentSubj = allowedSubjs[0];
+            }
+        } else if (user) {
+            currentSubj = user.SUBJ || 9;
+            allowedSubjs = [currentSubj];
+        }
+
+        // Tapşırıqlar
+        let tasksQuery = `
+            SELECT t.*, 
+            (SELECT COUNT(*) FROM student_works w WHERE w.task_id = t.id OR (w.subj = t.subj AND w.exam = t.exam AND w.task_number = t.task_number)) as works_count 
+            FROM exam_tasks t 
+            ORDER BY t.subj ASC, t.exam ASC, t.task_number ASC
+        `;
+        const [tasks] = await db.query(tasksQuery);
+
+        tasks.forEach(t => {
+            t.subj_name = getSubjectName(t.subj);
+        });
+
+        // Yoxlama işləri
+        let worksQuery = 'SELECT * FROM student_works ORDER BY id DESC';
+        const [student_works] = await db.query(worksQuery);
+
+        student_works.forEach(w => {
+            w.subj_name = getSubjectName(w.subj);
+            w.stage_label = (w.stage === 1) ? '1-ci Hissə' : '2-ci Hissə';
+        });
+
+        return response.json({
+            success: true,
+            tasks,
+            student_works,
+            subjects: ALL_SUBJECTS,
+            allowedSubjs,
+            currentSubj
+        });
+    } catch (err) {
+        console.error('/api/tasks-manager/data xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
+    }
+});
+
+// 2. Tapşırığı əlavə etmək və ya redaktə etmək
+app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, response) => {
+    try {
+        const { id, subj, exam, task_number, question_image_base64, question_image_name, meyar_image_base64, meyar_image_name } = request.body;
+
+        const cleanExam = String(exam || '').trim();
+        const cleanNumber = String(task_number || '').trim();
+        const numSubj = Number(subj) || 9;
+
+        if (!cleanExam || !cleanNumber) {
+            return response.status(400).json({ success: false, message: 'İmtahan nömrəsi və tapşırıq nömrəsi daxil edilməlidir.' });
+        }
+
+        const qDir = path.join(__dirname, 'public', 'image_question', String(numSubj), cleanExam);
+        const mDir = path.join(__dirname, 'public', 'image_meyar', String(numSubj), cleanExam);
+        if (!fsSync.existsSync(qDir)) fsSync.mkdirSync(qDir, { recursive: true });
+        if (!fsSync.existsSync(mDir)) fsSync.mkdirSync(mDir, { recursive: true });
+
+        let question_image = null;
+        if (question_image_base64) {
+            const ext = (question_image_name && path.extname(question_image_name)) ? path.extname(question_image_name) : '.jpg';
+            const qFileName = `sual_${cleanNumber}_${Date.now()}${ext}`;
+            const qFilePath = path.join(qDir, qFileName);
+            await fs.writeFile(qFilePath, Buffer.from(question_image_base64, 'base64'));
+            question_image = `/public/image_question/${numSubj}/${cleanExam}/${qFileName}`;
+        }
+
+        let meyar_image = null;
+        if (meyar_image_base64) {
+            const ext = (meyar_image_name && path.extname(meyar_image_name)) ? path.extname(meyar_image_name) : '.jpg';
+            const mFileName = `meyar_${cleanNumber}_${Date.now()}${ext}`;
+            const mFilePath = path.join(mDir, mFileName);
+            await fs.writeFile(mFilePath, Buffer.from(meyar_image_base64, 'base64'));
+            meyar_image = `/public/image_meyar/${numSubj}/${cleanExam}/${mFileName}`;
+        }
+
+        if (id) {
+            const [existing] = await db.query('SELECT * FROM exam_tasks WHERE id = ?', [id]);
+            if (existing.length === 0) return response.status(404).json({ success: false, message: 'Tapşırıq tapılmadı.' });
+
+            await db.query(`
+                UPDATE exam_tasks SET
+                    subj = ?, exam = ?, task_number = ?,
+                    question_image = COALESCE(?, question_image),
+                    meyar_image = COALESCE(?, meyar_image)
+                WHERE id = ?
+            `, [numSubj, cleanExam, cleanNumber, question_image, meyar_image, id]);
+
+            await db.query(`
+                UPDATE student_works SET subj = ?, exam = ?, task_number = ? WHERE task_id = ?
+            `, [numSubj, cleanExam, cleanNumber, id]);
+
+            await refreshExamTasksMap();
+            return response.json({ success: true, message: 'Tapşırıq uğurla yeniləndi!' });
+        } else {
+            if (!question_image || !meyar_image) {
+                return response.status(400).json({ success: false, message: 'Yeni tapşırıq üçün həm sual şərti, həm də meyar şəkli yüklənməlidir.' });
+            }
+
+            await db.query(`
+                INSERT INTO exam_tasks (subj, exam, task_number, question_image, meyar_image)
+                VALUES (?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    question_image = VALUES(question_image),
+                    meyar_image = VALUES(meyar_image)
+            `, [numSubj, cleanExam, cleanNumber, question_image, meyar_image]);
+
+            await refreshExamTasksMap();
+            return response.json({ success: true, message: 'Yeni tapşırıq uğurla əlavə edildi!' });
+        }
+    } catch (err) {
+        console.error('/api/tasks-manager/task/save xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
+    }
+});
+
+// 3. Tapşırığı silmək
+app.post('/api/tasks-manager/task/delete', requireAdminOrTeacher, async (request, response) => {
+    try {
+        const { id } = request.body;
+        if (!id) return response.status(400).json({ success: false, message: 'ID daxil edilməyib.' });
+
+        const [existing] = await db.query('SELECT * FROM exam_tasks WHERE id = ?', [id]);
+        if (existing.length === 0) return response.status(404).json({ success: false, message: 'Tapşırıq tapılmadı.' });
+
+        await db.query('DELETE FROM exam_tasks WHERE id = ?', [id]);
+        await refreshExamTasksMap();
+        return response.json({ success: true, message: 'Tapşırıq uğurla silindi.' });
+    } catch (err) {
+        console.error('/api/tasks-manager/task/delete xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
+    }
+});
+
+// 4. Yoxlama işini əlavə etmək və ya redaktə etmək
+app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, response) => {
+    try {
+        const { id, task_id, subj, exam, task_number, stage, pupil_code, real_score, etalon_note, image_base64, image_name } = request.body;
+
+        const numSubj = Number(subj) || 9;
+        const cleanExam = String(exam || '').trim();
+        const cleanNumber = String(task_number || '').trim();
+        const numStage = (Number(stage) === 2) ? 2 : 1;
+        const cleanAid = String(pupil_code || '').trim();
+
+        if (!cleanAid) {
+            return response.status(400).json({ success: false, message: 'Yazı işi kodu (AID) daxil edilməlidir.' });
+        }
+
+        // Tələb: "etalon rəy təkcə birinci hissədəki yoxlama işinə aiddi hər bir yoxlama işi ya 1ci ya da 2ci hissəyə aid olacaq"
+        const cleanNote = (numStage === 1) ? String(etalon_note || '').trim() : '';
+        const parsedScore = (real_score !== undefined && real_score !== null && real_score !== '') ? Number(real_score) : null;
+
+        const targetDir = path.join(__dirname, 'public', 'image_data', String(numStage), String(numSubj));
+        if (!fsSync.existsSync(targetDir)) fsSync.mkdirSync(targetDir, { recursive: true });
+
+        let file_name = `${cleanAid}_${cleanExam}_${cleanNumber}.jpg`;
+        let image_path = `/public/image_data/${numStage}/${numSubj}/${file_name}`;
+
+        if (image_base64) {
+            const ext = (image_name && path.extname(image_name)) ? path.extname(image_name) : '.jpg';
+            file_name = `${cleanAid}_${cleanExam}_${cleanNumber}${ext}`;
+            image_path = `/public/image_data/${numStage}/${numSubj}/${file_name}`;
+            const filePath = path.join(targetDir, file_name);
+            await fs.writeFile(filePath, Buffer.from(image_base64, 'base64'));
+        }
+
+        if (id) {
+            const [existing] = await db.query('SELECT * FROM student_works WHERE id = ?', [id]);
+            if (existing.length === 0) return response.status(404).json({ success: false, message: 'Yoxlama işi tapılmadı.' });
+
+            await db.query(`
+                UPDATE student_works SET
+                    task_id = ?, subj = ?, exam = ?, task_number = ?, stage = ?,
+                    pupil_code = ?, file_name = ?, image_path = ?,
+                    real_score = ?, etalon_note = ?
+                WHERE id = ?
+            `, [
+                task_id || null, numSubj, cleanExam, cleanNumber, numStage,
+                cleanAid, file_name, image_path, parsedScore, cleanNote, id
+            ]);
+
+            syncWorkWithEncoderExcel('upsert', {
+                exam: cleanExam, pupil_code: cleanAid, subj: numSubj,
+                task_number: cleanNumber, stage: numStage, real_score: parsedScore, etalon_note: cleanNote
+            });
+
+            return response.json({ success: true, message: 'Yoxlama işi uğurla yeniləndi!' });
+        } else {
+            if (!image_base64) {
+                return response.status(400).json({ success: false, message: 'Yoxlama işinin şəkli daxil edilməlidir.' });
+            }
+
+            await db.query(`
+                INSERT INTO student_works (task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, etalon_note)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+                task_id || null, numSubj, cleanExam, cleanNumber, numStage,
+                cleanAid, file_name, image_path, parsedScore, cleanNote
+            ]);
+
+            syncWorkWithEncoderExcel('upsert', {
+                exam: cleanExam, pupil_code: cleanAid, subj: numSubj,
+                task_number: cleanNumber, stage: numStage, real_score: parsedScore, etalon_note: cleanNote
+            });
+
+            return response.json({ success: true, message: 'Yeni yoxlama işi uğurla əlavə edildi!' });
+        }
+    } catch (err) {
+        console.error('/api/tasks-manager/work/save xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
+    }
+});
+
+// 5. Yoxlama işini silmək
+app.post('/api/tasks-manager/work/delete', requireAdminOrTeacher, async (request, response) => {
+    try {
+        const { id } = request.body;
+        if (!id) return response.status(400).json({ success: false, message: 'ID daxil edilməyib.' });
+
+        const [existing] = await db.query('SELECT * FROM student_works WHERE id = ?', [id]);
+        if (existing.length === 0) return response.status(404).json({ success: false, message: 'Yoxlama işi tapılmadı.' });
+
+        const work = existing[0];
+        await db.query('DELETE FROM student_works WHERE id = ?', [id]);
+
+        const filePath = path.join(__dirname, 'public', 'image_data', String(work.stage), String(work.subj), work.file_name);
+        if (fsSync.existsSync(filePath)) {
+            try { fsSync.unlinkSync(filePath); } catch (e) {}
+        }
+
+        syncWorkWithEncoderExcel('delete', work);
+        return response.json({ success: true, message: 'Yoxlama işi uğurla silindi.' });
+    } catch (err) {
+        console.error('/api/tasks-manager/work/delete xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
     }
 });
 

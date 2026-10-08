@@ -648,6 +648,9 @@
         </div>
 
         <div class="user-nav">
+            <button type="button" class="btn-nav-tasks" onclick="openTasksManagerModal()" title="Tapşırıqları və yoxlama işlərini əlavə et, redaktə et və ya sil" style="margin-right: 12px;">
+                <span>📚</span> Tapşırıqlar və Yoxlama İşləri
+            </button>
             <div class="user-profile-badge">
                 <div class="user-avatar"><%= SAA ? SAA.charAt(0).toUpperCase() : 'M' %></div>
                 <div class="user-info-text">
@@ -942,5 +945,6 @@
             document.getElementById('examModalOverlay').style.display = 'none';
         }
     </script>
+    <%- include('partials/tasks-manager-modal') %>
 </body>
 </html>

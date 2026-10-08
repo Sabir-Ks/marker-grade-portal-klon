@@ -1479,6 +1479,9 @@
             <button type="button" class="btn-nav-upload" onclick="openUploadEncoderModal()" title="Etalon balları və rəyləri Excel (.xlsx) ilə yenilə">
                 <span>📊</span> Etalon Qeydləri Yenilə (.xlsx)
             </button>
+            <button type="button" class="btn-nav-tasks" onclick="openTasksManagerModal()" title="Tapşırıqları və yoxlama işlərini əlavə et, redaktə et və ya sil">
+                <span>📚</span> Tapşırıqlar və Yoxlama İşləri
+            </button>
             <div class="admin-badge">
                 <span>👤</span>
                 <strong><%= typeof adminName !== 'undefined' && adminName ? adminName : adminUser %></strong>
@@ -3038,5 +3041,6 @@
             }
         }
     </script>
+    <%- include('partials/tasks-manager-modal') %>
 </body>
 </html>
