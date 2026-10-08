@@ -95,7 +95,7 @@ EXIT;
 
 ### 4-cü Addım: Hazır `database.sql` Faylının İdxalı (Import)
 
-Layihənin içində gələn bütün cədvəlləri və 79 müəllimin məlumatını bazaya yükləyin:
+Layihənin içində gələn bütün cədvəlləri və 1438 müəllimin məlumatını bazaya yükləyin:
 
 ```bash
 mysql -u marker_user -p marker_trial < database.sql
@@ -194,8 +194,9 @@ hostname -I
   | `aydin.dim14` | `aydin14` | **Bütün Fənlər** (Super Admin) |
   | `orxan.dim15` | `orxan15` | Coğrafiya |
   | `sevda.dim17` | `sevda17` | Kimya, Biologiya |
-  | `imameli.dim19` | `imameli19` | Riyaziyyat, Fizika, İnformatika |
+  | `imameli.dim19` | `imameli19` | Riyaziyyat, Fizika |
   | `aysel.dim22` | `aysel22` | İngilis dili |
+  | `goycek.dim27` | `goycek27` | Azərbaycan dili, Tarix |
   | `lala.dim29` | `lala29` | Rus dili |
   | `turkan.dim30` | `turkan30` | Rus dili |
 

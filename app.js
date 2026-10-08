@@ -11,14 +11,15 @@ const app = express();
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
 const SUBJS = {
+    1: 'Azərbaycan dili',
+    2: 'Riyaziyyat',
+    3: 'Rus dili',
+    7: 'Tarix',
     9: 'Coğrafiya',
-    3: 'Riyaziyyat',
-    4: 'Fizika',
-    5: 'Kimya',
-    6: 'Biologiya',
-    7: 'İngilis dili',
-    2: 'Rus dili',
-    8: 'İnformatika'
+    10: 'Biologiya',
+    11: 'Fizika',
+    12: 'Kimya',
+    13: 'İngilis dili'
 };
 
 const ALL_SUBJECTS = Object.entries(SUBJS).map(([id, name]) => ({ id: Number(id), name }));
@@ -26,45 +27,51 @@ const ALL_SUBJECTS = Object.entries(SUBJS).map(([id, name]) => ({ id: Number(id)
 const ADMIN_ACCOUNTS = {
     'aydin.dim14': {
         password: 'aydin14',
-        name: 'Aydın müəllim',
+        name: 'Aydın Qasımov',
         role: 'superadmin',
         allowedSubjs: null // Bütün fənlər
     },
     'orxan.dim15': {
         password: 'orxan15',
-        name: 'Orxan müəllim',
+        name: 'Orxan İsmayılov',
         role: 'admin',
         allowedSubjs: [9] // Coğrafiya
     },
     'sevda.dim17': {
         password: 'sevda17',
-        name: 'Sevda xanım',
+        name: 'Sevda Yusifova',
         role: 'admin',
-        allowedSubjs: [5, 6] // Kimya, Biologiya
+        allowedSubjs: [12, 10] // Kimya (12), Biologiya (10)
     },
     'imameli.dim19': {
         password: 'imameli19',
-        name: 'İmaməli müəllim',
+        name: 'İmaməli Rzayev',
         role: 'admin',
-        allowedSubjs: [3, 4, 8] // Riyaziyyat, Fizika, İnformatika
+        allowedSubjs: [2, 11] // Riyaziyyat (2), Fizika (11)
     },
     'aysel.dim22': {
         password: 'aysel22',
-        name: 'Aysel xanım',
+        name: 'Aysel Məmmədova',
         role: 'admin',
-        allowedSubjs: [7] // İngilis dili
+        allowedSubjs: [13] // İngilis dili (13)
+    },
+    'goycek.dim27': {
+        password: 'goycek27',
+        name: 'Göyçək Əliyeva',
+        role: 'admin',
+        allowedSubjs: [1, 7] // Azərbaycan dili (1), Tarix (7)
     },
     'lala.dim29': {
         password: 'lala29',
-        name: 'Lalə xanım',
+        name: 'Lalə Musayeva',
         role: 'admin',
-        allowedSubjs: [2] // Rus dili
+        allowedSubjs: [3] // Rus dili (3)
     },
     'turkan.dim30': {
         password: 'turkan30',
-        name: 'Türkan xanım',
+        name: 'Türkan İbadova',
         role: 'admin',
-        allowedSubjs: [2] // Rus dili
+        allowedSubjs: [3] // Rus dili (3)
     }
 };
 
