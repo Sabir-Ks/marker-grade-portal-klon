@@ -1014,6 +1014,10 @@
             padding: 20px;
         }
 
+        .modal-overlay.active {
+            display: flex !important;
+        }
+
         .modal-dialog {
             background: #ffffff;
             border-radius: 16px;
@@ -2690,6 +2694,11 @@
         // ESC düyməsi basıldıqda şəkil modalını bağlamaq
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                const addModal = document.getElementById('addMarkerModal');
+                if (addModal && (addModal.style.display === 'flex' || addModal.classList.contains('active'))) {
+                    closeAddMarkerModal();
+                    return;
+                }
                 const imgModal = document.getElementById('imageModalOverlay');
                 if (imgModal && imgModal.style.display === 'flex') {
                     closeImageModal();
@@ -2919,7 +2928,10 @@
             const errBox = document.getElementById('addMarkerError');
             if (errBox) errBox.style.display = 'none';
             const modal = document.getElementById('addMarkerModal');
-            if (modal) modal.classList.add('active');
+            if (modal) {
+                modal.style.display = 'flex';
+                modal.classList.add('active');
+            }
             setTimeout(() => {
                 const finInput = document.getElementById('newMarkerFin');
                 if (finInput) finInput.focus();
@@ -2928,7 +2940,10 @@
 
         function closeAddMarkerModal() {
             const modal = document.getElementById('addMarkerModal');
-            if (modal) modal.classList.remove('active');
+            if (modal) {
+                modal.style.display = 'none';
+                modal.classList.remove('active');
+            }
         }
 
         async function submitAddMarker(e) {
