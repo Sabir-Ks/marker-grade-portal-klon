@@ -14,6 +14,9 @@ const SUBJS = {
     1: 'Azərbaycan dili',
     2: 'Riyaziyyat',
     3: 'Rus dili',
+    4: 'Fizika',          // Köhnə kodlar üçün
+    5: 'Kimya',           // Köhnə kodlar üçün
+    6: 'Biologiya',       // Köhnə kodlar üçün
     7: 'Tarix',
     9: 'Coğrafiya',
     10: 'Biologiya',
@@ -22,7 +25,16 @@ const SUBJS = {
     13: 'İngilis dili'
 };
 
-const ALL_SUBJECTS = Object.entries(SUBJS).map(([id, name]) => ({ id: Number(id), name }));
+const CANONICAL_SUBJECT_IDS = [1, 2, 3, 7, 9, 10, 11, 12, 13];
+const ALL_SUBJECTS = CANONICAL_SUBJECT_IDS.map(id => ({ id, name: SUBJS[id] }));
+
+function getSubjectName(subjId) {
+    if (subjId === undefined || subjId === null || subjId === '') return 'Coğrafiya';
+    const num = Number(subjId);
+    if (!isNaN(num) && SUBJS[num]) return SUBJS[num];
+    if (SUBJS[subjId]) return SUBJS[subjId];
+    return `Fənn ${subjId}`;
+}
 
 const ADMIN_ACCOUNTS = {
     'aydin.dim14': {
@@ -449,7 +461,7 @@ app.get('/dashboard', async (request, response) => {
         response.render('dashboard', {
             SAA: user.SAA,
             FIN: user.FIN,
-            SUBJ: SUBJS[user.SUBJ] || 'Coğrafiya',
+            SUBJ: getSubjectName(user.SUBJ),
             progress: progress,
             percent: percent
         });
@@ -944,7 +956,7 @@ app.get('/admin', requireAdmin, async (request, response) => {
         if (isSuperAdmin) {
             adminSubjects = ALL_SUBJECTS;
         } else {
-            adminSubjects = adminInfo.allowedSubjs.map(id => ({ id: Number(id), name: SUBJS[id] || `Fənn ${id}` }));
+            adminSubjects = adminInfo.allowedSubjs.map(id => ({ id: Number(id), name: getSubjectName(id) }));
         }
 
         // Seçilmiş fənni müəyyən edirik
@@ -1129,7 +1141,7 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 FIN: t.FIN,
                 SAA: t.SAA,
                 SUBJ: t.SUBJ,
-                SUBJ_NAME: SUBJS[t.SUBJ] || `Fənn ${t.SUBJ}`,
+                SUBJ_NAME: getSubjectName(t.SUBJ),
                 s1p1,
                 s1p2,
                 s2p1,
@@ -1167,7 +1179,7 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 fin: s.marker_fin,
                 saa: t.SAA,
                 subj: t.SUBJ,
-                subjName: SUBJS[t.SUBJ] || `Fənn ${t.SUBJ}`,
+                subjName: getSubjectName(t.SUBJ),
                 stage: s.stage,
                 part: s.part,
                 stageLabel,
@@ -1374,7 +1386,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                 'Sessiya №': s.id,
                 'Müəllimin FİN-i': s.marker_fin,
                 'Müəllimin S.A.A.': t.SAA,
-                'Fənn': SUBJS[t.SUBJ] || `Fənn ${t.SUBJ}`,
+                'Fənn': getSubjectName(t.SUBJ),
                 'Mərhələ': s.stage,
                 'Hissə': s.part,
                 'Mərhələ Təsviri': stageLabel,
@@ -1440,7 +1452,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             return {
                 'Müəllimin FİN-i': t.FIN,
                 'Müəllimin S.A.A.': t.SAA,
-                'Fənn': SUBJS[t.SUBJ] || `Fənn ${t.SUBJ}`,
+                'Fənn': getSubjectName(t.SUBJ),
                 'Mərhələ 1 (Hissə 1)': formatStatus(s1p1, draft_s1p1),
                 'Mərhələ 1 (Hissə 2)': formatStatus(s1p2, draft_s1p2),
                 'Mərhələ 2 (Hissə 1)': formatStatus(s2p1, draft_s2p1),
@@ -1477,7 +1489,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
         const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
 
         const dateStr = new Date().toISOString().substring(0, 10);
-        const subjTag = selectedSubj !== 'all' ? `_${SUBJS[selectedSubj] || selectedSubj}` : '';
+        const subjTag = selectedSubj !== 'all' ? `_${getSubjectName(selectedSubj)}` : '';
         response.setHeader('Content-Disposition', `attachment; filename="dim_marker_ballar${subjTag}_${dateStr}.xlsx"`);
         response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         response.send(buf);
@@ -1497,7 +1509,7 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             return response.status(404).json({ success: false, message: 'Müəllim tapılmadı.' });
         }
         const teacher = teachers[0];
-        teacher.SUBJ_NAME = SUBJS[teacher.SUBJ] || `Fənn ${teacher.SUBJ}`;
+        teacher.SUBJ_NAME = getSubjectName(teacher.SUBJ);
 
         const adminUser = request.session.adminUser || 'aydin.dim14';
         const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
@@ -1771,7 +1783,7 @@ app.post('/admin/api/marker/add', requireAdmin, async (request, response) => {
         if (existing.length > 0) {
             return response.status(400).json({
                 success: false,
-                message: `Bu FİN (${cleanFin}) artıq sistemdə mövcuddur: ${existing[0].SAA} (${SUBJS[existing[0].SUBJ] || 'Fənn ' + existing[0].SUBJ})`
+                message: `Bu FİN (${cleanFin}) artıq sistemdə mövcuddur: ${existing[0].SAA} (${getSubjectName(existing[0].SUBJ)})`
             });
         }
 
@@ -1780,7 +1792,7 @@ app.post('/admin/api/marker/add', requireAdmin, async (request, response) => {
             [cleanFin, cleanSaa, targetSubj]
         );
 
-        console.log(`Admin (${adminUser}) yeni marker əlavə etdi: ${cleanFin} - ${cleanSaa} (Fənn: ${SUBJS[targetSubj]})`);
+        console.log(`Admin (${adminUser}) yeni marker əlavə etdi: ${cleanFin} - ${cleanSaa} (Fənn: ${getSubjectName(targetSubj)})`);
 
         return response.json({
             success: true,
@@ -1789,7 +1801,7 @@ app.post('/admin/api/marker/add', requireAdmin, async (request, response) => {
                 FIN: cleanFin,
                 SAA: cleanSaa,
                 SUBJ: targetSubj,
-                SUBJ_NAME: SUBJS[targetSubj]
+                SUBJ_NAME: getSubjectName(targetSubj)
             }
         });
     } catch (err) {
@@ -1833,7 +1845,7 @@ app.post('/admin/api/marker/delete', requireAdmin, async (request, response) => 
         await db.query('DELETE FROM exam_drafts WHERE marker_fin = ?', [cleanFin]);
         await db.query('DELETE FROM exam_resets WHERE marker_fin = ?', [cleanFin]);
 
-        console.log(`Admin (${adminUser}) markeri sildi: ${cleanFin} - ${marker.SAA} (Fənn: ${SUBJS[marker.SUBJ]})`);
+        console.log(`Admin (${adminUser}) markeri sildi: ${cleanFin} - ${marker.SAA} (Fənn: ${getSubjectName(marker.SUBJ)})`);
 
         return response.json({
             success: true,
