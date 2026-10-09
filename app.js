@@ -310,7 +310,7 @@ function syncWorkWithEncoderExcel(action, work) {
             xlsx.writeFile(wb, excelPath);
 
             if (!encoderNotesCache) encoderNotesCache = {};
-            encoderNotesCache[aid] = {
+            const entry = {
                 sheet: examSheet,
                 aid: aid,
                 pupilcode: aid,
@@ -319,6 +319,10 @@ function syncWorkWithEncoderExcel(action, work) {
                 result: (work.real_score !== undefined && work.real_score !== null) ? String(work.real_score) : '',
                 note: (work.stage === 1 && work.etalon_note) ? String(work.etalon_note).trim() : ''
             };
+            encoderNotesCache[aid] = entry;
+            if (work.subj) {
+                encoderNotesCache[`${work.subj}_${aid}`] = entry;
+            }
         }
     } catch (err) {
         console.error('syncWorkWithEncoderExcel xətası:', err);
@@ -342,7 +346,7 @@ function getEncoderNotes() {
                     const row = rows[i];
                     if (!row || row[0] === undefined || row[0] === null) continue;
                     const aid = String(row[0]).trim();
-                    notes[aid] = {
+                    const entry = {
                         sheet: sheetName,
                         aid: aid,
                         pupilcode: row[1],
@@ -351,6 +355,10 @@ function getEncoderNotes() {
                         result: (row[4] !== undefined && row[4] !== null) ? String(row[4]) : '',
                         note: (row[5] !== undefined && row[5] !== null) ? String(row[5]).trim() : ''
                     };
+                    notes[aid] = entry;
+                    if (row[2] !== undefined && row[2] !== null && row[2] !== '') {
+                        notes[`${row[2]}_${aid}`] = entry;
+                    }
                 }
             }
             console.log(`encoder.xlsx-dən ${Object.keys(notes).length} etalon qeyd yükləndi.`);
@@ -865,7 +873,7 @@ app.get('/exam', async (request, response) => {
 
             tasks = evals.map(row => {
                 const baseTask = buildTaskFromFilename(row.file_name, urlPrefix, user);
-                const enc = encoderNotes[String(row.aid)] || {};
+                const enc = encoderNotes[`${user.SUBJ || '9'}_${row.aid}`] || encoderNotes[String(row.aid)] || {};
                 return {
                     ...baseTask,
                     initialScore: row.score || '',
@@ -935,7 +943,7 @@ app.get('/exam', async (request, response) => {
 
             tasks = evals.map(row => {
                 const baseTask = buildTaskFromFilename(row.file_name, urlPrefix, user);
-                const enc = encoderNotes[String(row.aid)] || {};
+                const enc = encoderNotes[`${user.SUBJ || '9'}_${row.aid}`] || encoderNotes[String(row.aid)] || {};
                 return {
                     ...baseTask,
                     initialScore: (row.score !== null && row.score !== undefined) ? String(row.score) : '',
@@ -1272,7 +1280,8 @@ app.get('/admin', requireAdmin, async (request, response) => {
             if (!evalsBySession[ev.session_id]) evalsBySession[ev.session_id] = [];
 
             const aid = String(ev.aid || (ev.file_name ? ev.file_name.split('_')[0] : ''));
-            const enc = encoderNotes[aid] || {};
+            const teacherSubj = teacherMap[ev.marker_fin] ? teacherMap[ev.marker_fin].SUBJ : 9;
+            const enc = encoderNotes[`${teacherSubj}_${aid}`] || encoderNotes[aid] || {};
             const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (ev.encoder_result !== null && ev.encoder_result !== undefined ? String(ev.encoder_result) : '');
             const realNote = enc.note || ev.encoder_note || '';
 
@@ -1766,7 +1775,7 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
         const s1p1 = s1p1Raw.map(e => {
             s1p1Map[e.file_name] = e.score;
             const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
-            const enc = encoderNotes[aid] || {};
+            const enc = encoderNotes[`${teacher.SUBJ || 9}_${aid}`] || encoderNotes[aid] || {};
             const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
             const realNote = enc.note || e.encoder_note || '';
             const teacherScore = String(e.score || '');
@@ -1791,7 +1800,7 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
         let hasChanges = false;
         const s1p2 = s1p2Raw.map(e => {
             const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
-            const enc = encoderNotes[aid] || {};
+            const enc = encoderNotes[`${teacher.SUBJ || 9}_${aid}`] || encoderNotes[aid] || {};
             const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
             const realNote = enc.note || e.encoder_note || '';
             const teacherScore = String(e.score || '');
@@ -1825,7 +1834,7 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
         const s2p1 = s2p1Raw.map(e => {
             s2p1Map[e.file_name] = e.score;
             const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
-            const enc = encoderNotes[aid] || {};
+            const enc = encoderNotes[`${teacher.SUBJ || 9}_${aid}`] || encoderNotes[aid] || {};
             const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
             const realNote = enc.note || e.encoder_note || '';
             const teacherScore = String(e.score || '');
@@ -1849,7 +1858,7 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
 
         const s2p2 = s2p2Raw.map(e => {
             const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
-            const enc = encoderNotes[aid] || {};
+            const enc = encoderNotes[`${teacher.SUBJ || 9}_${aid}`] || encoderNotes[aid] || {};
             const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
             const realNote = enc.note || e.encoder_note || '';
             const teacherScore = String(e.score || '');
