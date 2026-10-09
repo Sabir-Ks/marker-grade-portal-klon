@@ -209,6 +209,7 @@ async function initDatabase() {
 
         console.log('MySQL cədvəlləri hazırdır.');
         await refreshExamTasksMap();
+        await refreshStudentWorksMap();
     } catch (err) {
         console.error('Verilənlər bazası inisializasiya xətası:', err);
     }
@@ -227,6 +228,23 @@ async function refreshExamTasksMap() {
         examTasksMap = map;
     } catch (e) {
         examTasksMap = {};
+    }
+}
+
+// In-memory student_works map
+let studentWorksMap = {};
+async function refreshStudentWorksMap() {
+    try {
+        const [rows] = await db.query('SELECT * FROM student_works');
+        const map = {};
+        for (const r of rows) {
+            map[r.file_name] = r;
+            const bname = path.parse(r.file_name).name;
+            map[bname] = r;
+        }
+        studentWorksMap = map;
+    } catch (e) {
+        studentWorksMap = {};
     }
 }
 
@@ -415,12 +433,27 @@ function getMatchingFile(folder, qIndex, question) {
 function buildTaskFromFilename(file, urlPrefix, user) {
     const basename = path.parse(file).name;
     const parts = basename.split('_');
-    const oldname = parts[0];
-    const exam = parts[1] || '214';
-    const question = parts[2] || '58';
+
+    const sw = studentWorksMap[file] || studentWorksMap[basename] || null;
+
+    let oldname = parts[0];
+    let exam = parts[1] || '214';
+    let question = parts[2] || '58';
+
+    if (sw) {
+        oldname = sw.pupil_code || parts[0];
+        exam = String(sw.exam);
+        question = String(sw.task_number);
+    } else if (parts.length >= 6) {
+        const taskMatch = parts[5].match(/\d+/);
+        if (taskMatch) {
+            question = taskMatch[0];
+        }
+    }
+
     const qIndex = (question === '58') ? 1 : (question === '59') ? 2 : (question === '60') ? 3 : (parseInt(question, 10) || 1);
 
-    const subjKey = String(user.SUBJ || '9');
+    const subjKey = String(sw ? sw.subj : (user ? (user.SUBJ || '9') : '9'));
     const cachedTask = examTasksMap[`${subjKey}_${exam}_${question}`];
     let meyarImage = cachedTask && cachedTask.meyar_image ? cachedTask.meyar_image : null;
     let questionImage = cachedTask && cachedTask.question_image ? cachedTask.question_image : null;
@@ -456,13 +489,28 @@ function resolveTaskImages(fileName, stage, subj = 9) {
 
     const basename = path.parse(fileName).name;
     const parts = basename.split('_');
-    const oldname = parts[0] || fileName;
-    const exam = parts[1] || '214';
-    const question = parts[2] || '58';
+
+    const sw = studentWorksMap[fileName] || studentWorksMap[basename] || null;
+
+    let oldname = parts[0] || fileName;
+    let exam = parts[1] || '214';
+    let question = parts[2] || '58';
+
+    if (sw) {
+        oldname = sw.pupil_code || parts[0];
+        exam = String(sw.exam);
+        question = String(sw.task_number);
+    } else if (parts.length >= 6) {
+        const taskMatch = parts[5].match(/\d+/);
+        if (taskMatch) {
+            question = taskMatch[0];
+        }
+    }
+
     const qIndex = (question === '58') ? 1 : (question === '59') ? 2 : (question === '60') ? 3 : (parseInt(question, 10) || 1);
 
     const st = stage ? String(stage) : '1';
-    const subjStr = String(subj || '9');
+    const subjStr = String(sw ? sw.subj : (subj || '9'));
 
     // 1. Yazı işi şəklinin diskdə faktiki mövcudluğunu yoxlayırıq
     const candidates = [
@@ -2379,6 +2427,7 @@ app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, 
             `, [numSubj, cleanExam, cleanNumber, id]);
 
             await refreshExamTasksMap();
+            await refreshStudentWorksMap();
             return response.json({ success: true, message: 'Tapşırıq uğurla yeniləndi!' });
         } else {
             if (!question_image || !meyar_image) {
@@ -2394,6 +2443,7 @@ app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, 
             `, [numSubj, cleanExam, cleanNumber, question_image, meyar_image]);
 
             await refreshExamTasksMap();
+            await refreshStudentWorksMap();
             return response.json({ success: true, message: 'Yeni tapşırıq uğurla əlavə edildi!' });
         }
     } catch (err) {
@@ -2473,6 +2523,7 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
                 task_number: cleanNumber, stage: numStage, real_score: parsedScore, etalon_note: cleanNote
             });
 
+            await refreshStudentWorksMap();
             return response.json({ success: true, message: 'Yoxlama işi uğurla yeniləndi!' });
         } else {
             if (!image_base64) {
@@ -2492,6 +2543,7 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
                 task_number: cleanNumber, stage: numStage, real_score: parsedScore, etalon_note: cleanNote
             });
 
+            await refreshStudentWorksMap();
             return response.json({ success: true, message: 'Yeni yoxlama işi uğurla əlavə edildi!' });
         }
     } catch (err) {
@@ -2518,6 +2570,7 @@ app.post('/api/tasks-manager/work/delete', requireAdminOrTeacher, async (request
         }
 
         syncWorkWithEncoderExcel('delete', work);
+        await refreshStudentWorksMap();
         return response.json({ success: true, message: 'Yoxlama işi uğurla silindi.' });
     } catch (err) {
         console.error('/api/tasks-manager/work/delete xətası:', err);
