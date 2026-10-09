@@ -41,7 +41,7 @@
                     📋 Tapşırıqlar (Sual & Meyar) <span id="tmTasksBadge" class="tm-badge">0</span>
                 </button>
                 <button type="button" id="tmTabBtnWorks" class="tm-tab-btn" onclick="switchTmTab('works')">
-                    📑 Yoxlama İşləri (Bal & Rəy) <span id="tmWorksBadge" class="tm-badge">0</span>
+                    📄 Yoxlama İşləri (Bal & Rəy) <span id="tmWorksBadge" class="tm-badge">0</span>
                 </button>
             </div>
         </div>
@@ -117,7 +117,7 @@
                     <table class="tm-table">
                         <thead>
                             <tr>
-                                <th style="width: 90px; text-align: center;">Yazı İşi</th>
+                                <th style="width: 85px; text-align: center;">📄 Yazı İşi</th>
                                 <th style="width: 120px;">Fənn</th>
                                 <th style="width: 110px;">İmtahan / Sual</th>
                                 <th style="width: 110px;">Hissə</th>
@@ -234,7 +234,7 @@
     <div class="tm-submodal-dialog">
         <div class="tm-modal-header">
             <div class="tm-header-title-box">
-                <div class="tm-header-icon" style="background: #dcfce7; color: #15803d;">📑</div>
+                <div class="tm-header-icon" style="background: #dcfce7; color: #15803d;">📄</div>
                 <div>
                     <h3 class="tm-header-title" id="tmWorkFormTitle">Yeni Yoxlama İşi Əlavə Et</h3>
                     <p class="tm-header-subtitle">Mövcud tapşırıqlardan birini seçin, yazı işini, etalon balı və rəyi təyin edin</p>
@@ -284,7 +284,7 @@
                 <div class="tm-dropzone" onclick="document.getElementById('tmWorkFile').click()" style="min-height: 110px;">
                     <input type="file" id="tmWorkFile" accept="image/*" style="display: none;" onchange="previewUploadImage(this, 'tmWorkPreview')">
                     <div id="tmWorkPreview" class="tm-preview-area">
-                        <div class="tm-dropzone-icon">📝</div>
+                        <div class="tm-dropzone-icon">📄</div>
                         <div class="tm-dropzone-text">Şagirdin yazı işi şəklini seçin (JPG/PNG)</div>
                     </div>
                 </div>
@@ -613,6 +613,44 @@
     transform: scale(1.08);
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
     border-color: #2563eb;
+}
+
+/* Sənəd İkonu Düyməsi (Yoxlama İşləri Cədvəli) */
+.tm-doc-icon-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 48px;
+    height: 48px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease-in-out;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    padding: 0;
+}
+.tm-doc-icon-btn:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+    transform: translateY(-2px) scale(1.06);
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
+}
+.tm-doc-symbol {
+    font-size: 22px;
+    line-height: 1;
+}
+.tm-doc-label {
+    font-size: 9px;
+    font-weight: 700;
+    color: #475569;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+.tm-doc-icon-btn:hover .tm-doc-label {
+    color: #1d4ed8;
 }
 
 /* Düymələr */
@@ -1033,7 +1071,7 @@ function renderTmTasksTable() {
                     <img src="${mImg}" class="tm-thumb-img" alt="Meyar" title="Böyütmək üçün klikləyin" onclick="openTmLightbox('${mImg}', 'Meyar: İmtahan ${t.exam}, Tapşırıq ${t.task_number}')">
                 </td>
                 <td style="text-align: center;">
-                    <span class="tm-badge" style="background: #f1f5f9; color: #334155; font-size: 12px;">📑 ${worksCount} iş</span>
+                    <span class="tm-badge" style="background: #f1f5f9; color: #334155; font-size: 12px;">📄 ${worksCount} iş</span>
                 </td>
                 <td style="text-align: right;">
                     <button type="button" class="tm-btn-action" onclick="openEditTaskModal(${t.id})" title="Redaktə et">✏️ Redaktə</button>
@@ -1094,7 +1132,10 @@ function renderTmWorksTable() {
         return `
             <tr>
                 <td style="text-align: center;">
-                    <img src="${imgUrl}" class="tm-thumb-img" alt="Yazı işi" title="Böyütmək üçün klikləyin" onclick="openTmLightbox('${imgUrl}', 'Yoxlama İşi: AID ${w.pupil_code} (${w.stage}-ci Hissə)')">
+                    <button type="button" class="tm-doc-icon-btn" onclick="openTmLightbox('${imgUrl}', 'Yoxlama İşi: AID ${w.pupil_code} (${w.stage}-ci Hissə)')" title="Yazı işinə bax (Böyütmək üçün klikləyin)">
+                        <span class="tm-doc-symbol">📄</span>
+                        <span class="tm-doc-label">Bax</span>
+                    </button>
                 </td>
                 <td><strong>${w.subj_name || ('Fənn ' + w.subj)}</strong></td>
                 <td><span style="font-family: monospace; font-weight: 700; color: #1e3a8a;">${w.exam}</span> / <span style="font-family: monospace; color: #0f766e;">${w.task_number}</span></td>
@@ -1297,7 +1338,7 @@ function openWorkFormModal() {
     document.getElementById('tmWorkStage').value = '1';
     onWorkStageChange('1');
 
-    resetDropzonePreview('tmWorkPreview', '📝', 'Şagirdin yazı işi şəklini seçin (JPG/PNG)');
+    resetDropzonePreview('tmWorkPreview', '📄', 'Şagirdin yazı işi şəklini seçin (JPG/PNG)');
 
     document.getElementById('tmWorkFormModal').style.display = 'flex';
 }
