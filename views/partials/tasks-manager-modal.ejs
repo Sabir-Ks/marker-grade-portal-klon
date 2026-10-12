@@ -954,6 +954,7 @@ let tmData = {
 };
 
 let activeTmTab = 'tasks';
+let isTmInitialLoad = true;
 
 // 1. Modalı Aç / Bağla
 async function openTasksManagerModal() {
@@ -961,6 +962,7 @@ async function openTasksManagerModal() {
     if (!modal) return;
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
+    isTmInitialLoad = true;
     await fetchTasksManagerData();
 }
 
@@ -975,7 +977,11 @@ function closeTasksManagerModal() {
 async function fetchTasksManagerData() {
     try {
         document.getElementById('tmFooterInfo').textContent = 'Məlumatlar yüklənir...';
-        const res = await fetch('/api/tasks-manager/data');
+        const pageSubjSelect = document.getElementById('adminSubjSelect');
+        const pageSubjVal = pageSubjSelect ? pageSubjSelect.value : '';
+        const queryStr = pageSubjVal ? `?subj=${encodeURIComponent(pageSubjVal)}` : '';
+
+        const res = await fetch('/api/tasks-manager/data' + queryStr);
         const json = await res.json();
         if (!json.success) {
             alert('Məlumatlar yüklənərkən xəta: ' + (json.message || 'Bilinməyən xəta'));
@@ -984,17 +990,39 @@ async function fetchTasksManagerData() {
 
         tmData = json;
 
-        // Fənn dropdown-u doldur
+        // Fənn dropdown-u doldur (yalnız icazəli fənlər)
         const subjFilter = document.getElementById('tmSubjFilter');
         if (subjFilter && tmData.subjects && tmData.subjects.length > 0) {
-            const curVal = subjFilter.value;
-            subjFilter.innerHTML = '<option value="all">🌐 Bütün Fənlər</option>' +
-                tmData.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-            if (curVal && (curVal === 'all' || tmData.subjects.some(s => String(s.id) === String(curVal)))) {
-                subjFilter.value = curVal;
-            } else if (tmData.currentSubj) {
-                subjFilter.value = String(tmData.currentSubj);
+            const prevVal = subjFilter.value;
+            if (tmData.isSuperAdmin) {
+                subjFilter.innerHTML = '<option value="all">🌐 Bütün Fənlər</option>' +
+                    tmData.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+                subjFilter.disabled = false;
+            } else if (tmData.subjects.length > 1) {
+                subjFilter.innerHTML = '<option value="all">📚 Öz Fənlərim (Hamısı)</option>' +
+                    tmData.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+                subjFilter.disabled = false;
+            } else {
+                subjFilter.innerHTML = `<option value="${tmData.subjects[0].id}">${tmData.subjects[0].name}</option>`;
+                subjFilter.disabled = true;
             }
+
+            if (tmData.subjects.length === 1) {
+                subjFilter.value = String(tmData.subjects[0].id);
+            } else if (!isTmInitialLoad && prevVal && (prevVal === 'all' || tmData.subjects.some(s => String(s.id) === String(prevVal)))) {
+                subjFilter.value = prevVal;
+            } else if (tmData.currentSubj && (tmData.currentSubj === 'all' || tmData.subjects.some(s => String(s.id) === String(tmData.currentSubj)))) {
+                subjFilter.value = String(tmData.currentSubj);
+            } else {
+                subjFilter.value = 'all';
+            }
+            isTmInitialLoad = false;
+        }
+
+        // Tapşırıq əlavə/redaktə formasındakı Fənn seçimi siyahısını yalnız icazəli fənlərlə yenilə
+        const taskSubjSelect = document.getElementById('tmTaskSubj');
+        if (taskSubjSelect && tmData.subjects && tmData.subjects.length > 0) {
+            taskSubjSelect.innerHTML = tmData.subjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
         }
 
         // Tapşırıq dropdown-u (Yoxlama işləri bölməsində tapşırıq filtri üçün)
@@ -1153,7 +1181,7 @@ function renderTmWorksTable() {
 }
 
 // 7. Yoxlama İşləri üçün Tapşırıq Seçimlərini Yenilə
-function updateWorkTaskOptions() {
+function updateWorkTaskOptions(includeAllAllowedTasks = false) {
     const selectedSubj = document.getElementById('tmSubjFilter').value;
     const filterSelect = document.getElementById('tmTaskFilterForWorks');
     const formSelect = document.getElementById('tmWorkTaskSelect');
@@ -1168,9 +1196,10 @@ function updateWorkTaskOptions() {
             tasks.map(t => `<option value="${t.subj}_${t.exam}_${t.task_number}">${t.subj_name || ('Fənn ' + t.subj)} - İmtahan ${t.exam}, Sual ${t.task_number}</option>`).join('');
     }
 
+    const formTasks = includeAllAllowedTasks ? (tmData.tasks || []) : tasks;
     if (formSelect) {
         formSelect.innerHTML = '<option value="">-- Mövcud tapşırıqlardan birini seçin --</option>' +
-            (tmData.tasks || []).map(t => `<option value="${t.id}" data-subj="${t.subj}" data-exam="${t.exam}" data-num="${t.task_number}">${t.subj_name || ('Fənn ' + t.subj)} — İmtahan №: ${t.exam}, Sual: ${t.task_number} (${t.works_count || 0} yazı işi)</option>`).join('');
+            formTasks.map(t => `<option value="${t.id}" data-subj="${t.subj}" data-exam="${t.exam}" data-num="${t.task_number}">${t.subj_name || ('Fənn ' + t.subj)} — İmtahan №: ${t.exam}, Sual: ${t.task_number} (${t.works_count || 0} yazı işi)</option>`).join('');
     }
 }
 
@@ -1188,8 +1217,11 @@ function openTaskFormModal() {
 
     // Cari seçilmiş fənni qoyaq
     const selectedSubj = document.getElementById('tmSubjFilter').value;
-    if (selectedSubj !== 'all') {
-        document.getElementById('tmTaskSubj').value = selectedSubj;
+    const taskSubjEl = document.getElementById('tmTaskSubj');
+    if (selectedSubj !== 'all' && taskSubjEl) {
+        taskSubjEl.value = selectedSubj;
+    } else if (taskSubjEl && tmData.subjects && tmData.subjects.length > 0) {
+        taskSubjEl.value = String(tmData.subjects[0].id);
     }
 
     // Preview-ləri sıfırla
@@ -1351,7 +1383,7 @@ function openEditWorkModal(id) {
     document.getElementById('tmWorkId').value = work.id;
     document.getElementById('tmWorkFormTitle').textContent = `Yoxlama İşini Redaktə Et (AID: ${work.pupil_code})`;
 
-    updateWorkTaskOptions();
+    updateWorkTaskOptions(true);
 
     // Uyğun tapşırığı seç
     const formSelect = document.getElementById('tmWorkTaskSelect');

@@ -2327,42 +2327,85 @@ app.post('/admin/api/upload-encoder', requireAdmin, async (request, response) =>
 
 // ==================== TAPŞIRIQLAR VƏ YOXLAMA İŞLƏRİ İDARƏETMƏSİ ====================
 
-// 1. Bütün tapşırıqlar və yoxlama işləri məlumatlarını əldə etmək
+// Sessiyaya əsasən icazəli fənləri müəyyən edən köməkçi funksiya
+function getTasksManagerPermissions(request) {
+    const adminUser = request.session ? request.session.adminUser : null;
+    const isAdmin = request.session ? request.session.isAdmin : false;
+    const user = request.session ? request.session.user : null;
+
+    if (isAdmin && adminUser) {
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const allowedSubjs = adminInfo.allowedSubjs ? adminInfo.allowedSubjs.map(Number) : null;
+        const isSuperAdmin = (allowedSubjs === null);
+        let currentSubj = 'all';
+        const querySubj = request.query ? request.query.subj : null;
+
+        if (isSuperAdmin) {
+            if (querySubj && querySubj !== 'all' && SUBJS[Number(querySubj)]) {
+                currentSubj = Number(querySubj);
+            } else {
+                currentSubj = 'all';
+            }
+        } else {
+            if (allowedSubjs.length === 1) {
+                currentSubj = allowedSubjs[0];
+            } else if (querySubj && querySubj !== 'all' && allowedSubjs.includes(Number(querySubj))) {
+                currentSubj = Number(querySubj);
+            } else {
+                currentSubj = 'all';
+            }
+        }
+        return { isSuperAdmin, allowedSubjs, currentSubj };
+    } else if (user) {
+        const uSubj = Number(user.SUBJ) || 9;
+        return { isSuperAdmin: false, allowedSubjs: [uSubj], currentSubj: uSubj };
+    }
+
+    return { isSuperAdmin: false, allowedSubjs: [], currentSubj: 9 };
+}
+
+// 1. Tapşırıqlar və yoxlama işləri məlumatlarını əldə etmək (yalnız icazəli fənlər üzrə)
 app.get('/api/tasks-manager/data', requireAdminOrTeacher, async (request, response) => {
     try {
-        const adminUser = request.session.adminUser;
-        const user = request.session.user;
+        const { isSuperAdmin, allowedSubjs, currentSubj } = getTasksManagerPermissions(request);
 
-        let allowedSubjs = null;
-        let currentSubj = 9;
+        let tasks = [];
+        let student_works = [];
+        let subjects = [];
 
-        if (adminUser) {
-            const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
-            allowedSubjs = adminInfo.allowedSubjs;
-            if (allowedSubjs && allowedSubjs.length > 0) {
-                currentSubj = allowedSubjs[0];
-            }
-        } else if (user) {
-            currentSubj = user.SUBJ || 9;
-            allowedSubjs = [currentSubj];
+        if (isSuperAdmin) {
+            subjects = ALL_SUBJECTS;
+            const [tRows] = await db.query(`
+                SELECT t.*, 
+                (SELECT COUNT(*) FROM student_works w WHERE w.task_id = t.id OR (w.subj = t.subj AND w.exam = t.exam AND w.task_number = t.task_number)) as works_count 
+                FROM exam_tasks t 
+                ORDER BY t.subj ASC, t.exam ASC, t.task_number ASC
+            `);
+            tasks = tRows;
+
+            const [wRows] = await db.query('SELECT * FROM student_works ORDER BY id DESC');
+            student_works = wRows;
+        } else if (allowedSubjs && allowedSubjs.length > 0) {
+            subjects = ALL_SUBJECTS.filter(s => allowedSubjs.includes(Number(s.id)));
+            const [tRows] = await db.query(`
+                SELECT t.*, 
+                (SELECT COUNT(*) FROM student_works w WHERE w.task_id = t.id OR (w.subj = t.subj AND w.exam = t.exam AND w.task_number = t.task_number)) as works_count 
+                FROM exam_tasks t 
+                WHERE t.subj IN (?)
+                ORDER BY t.subj ASC, t.exam ASC, t.task_number ASC
+            `, [allowedSubjs]);
+            tasks = tRows;
+
+            const [wRows] = await db.query(
+                'SELECT * FROM student_works WHERE subj IN (?) ORDER BY id DESC',
+                [allowedSubjs]
+            );
+            student_works = wRows;
         }
-
-        // Tapşırıqlar
-        let tasksQuery = `
-            SELECT t.*, 
-            (SELECT COUNT(*) FROM student_works w WHERE w.task_id = t.id OR (w.subj = t.subj AND w.exam = t.exam AND w.task_number = t.task_number)) as works_count 
-            FROM exam_tasks t 
-            ORDER BY t.subj ASC, t.exam ASC, t.task_number ASC
-        `;
-        const [tasks] = await db.query(tasksQuery);
 
         tasks.forEach(t => {
             t.subj_name = getSubjectName(t.subj);
         });
-
-        // Yoxlama işləri
-        let worksQuery = 'SELECT * FROM student_works ORDER BY id DESC';
-        const [student_works] = await db.query(worksQuery);
 
         student_works.forEach(w => {
             w.subj_name = getSubjectName(w.subj);
@@ -2373,8 +2416,9 @@ app.get('/api/tasks-manager/data', requireAdminOrTeacher, async (request, respon
             success: true,
             tasks,
             student_works,
-            subjects: ALL_SUBJECTS,
+            subjects,
             allowedSubjs,
+            isSuperAdmin,
             currentSubj
         });
     } catch (err) {
@@ -2386,11 +2430,16 @@ app.get('/api/tasks-manager/data', requireAdminOrTeacher, async (request, respon
 // 2. Tapşırığı əlavə etmək və ya redaktə etmək
 app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, response) => {
     try {
+        const { isSuperAdmin, allowedSubjs } = getTasksManagerPermissions(request);
         const { id, subj, exam, task_number, question_image_base64, question_image_name, meyar_image_base64, meyar_image_name } = request.body;
 
         const cleanExam = String(exam || '').trim();
         const cleanNumber = String(task_number || '').trim();
-        const numSubj = Number(subj) || 9;
+        const numSubj = Number(subj) || (allowedSubjs && allowedSubjs[0] ? allowedSubjs[0] : 9);
+
+        if (!isSuperAdmin && (!allowedSubjs || !allowedSubjs.includes(numSubj))) {
+            return response.status(403).json({ success: false, message: 'Bu fənn üzrə tapşırıq əlavə etmək və ya dəyişmək səlahiyyətiniz yoxdur.' });
+        }
 
         if (!cleanExam || !cleanNumber) {
             return response.status(400).json({ success: false, message: 'İmtahan nömrəsi və tapşırıq nömrəsi daxil edilməlidir.' });
@@ -2422,6 +2471,10 @@ app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, 
         if (id) {
             const [existing] = await db.query('SELECT * FROM exam_tasks WHERE id = ?', [id]);
             if (existing.length === 0) return response.status(404).json({ success: false, message: 'Tapşırıq tapılmadı.' });
+
+            if (!isSuperAdmin && (!allowedSubjs || !allowedSubjs.includes(Number(existing[0].subj)))) {
+                return response.status(403).json({ success: false, message: 'Bu fənnin tapşırığını redaktə etmək səlahiyyətiniz yoxdur.' });
+            }
 
             await db.query(`
                 UPDATE exam_tasks SET
@@ -2464,11 +2517,16 @@ app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, 
 // 3. Tapşırığı silmək
 app.post('/api/tasks-manager/task/delete', requireAdminOrTeacher, async (request, response) => {
     try {
+        const { isSuperAdmin, allowedSubjs } = getTasksManagerPermissions(request);
         const { id } = request.body;
         if (!id) return response.status(400).json({ success: false, message: 'ID daxil edilməyib.' });
 
         const [existing] = await db.query('SELECT * FROM exam_tasks WHERE id = ?', [id]);
         if (existing.length === 0) return response.status(404).json({ success: false, message: 'Tapşırıq tapılmadı.' });
+
+        if (!isSuperAdmin && (!allowedSubjs || !allowedSubjs.includes(Number(existing[0].subj)))) {
+            return response.status(403).json({ success: false, message: 'Bu fənnin tapşırığını silmək səlahiyyətiniz yoxdur.' });
+        }
 
         await db.query('DELETE FROM exam_tasks WHERE id = ?', [id]);
         await refreshExamTasksMap();
@@ -2482,13 +2540,18 @@ app.post('/api/tasks-manager/task/delete', requireAdminOrTeacher, async (request
 // 4. Yoxlama işini əlavə etmək və ya redaktə etmək
 app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, response) => {
     try {
+        const { isSuperAdmin, allowedSubjs } = getTasksManagerPermissions(request);
         const { id, task_id, subj, exam, task_number, stage, pupil_code, real_score, etalon_note, image_base64, image_name } = request.body;
 
-        const numSubj = Number(subj) || 9;
+        const numSubj = Number(subj) || (allowedSubjs && allowedSubjs[0] ? allowedSubjs[0] : 9);
         const cleanExam = String(exam || '').trim();
         const cleanNumber = String(task_number || '').trim();
         const numStage = (Number(stage) === 2) ? 2 : 1;
         const cleanAid = String(pupil_code || '').trim();
+
+        if (!isSuperAdmin && (!allowedSubjs || !allowedSubjs.includes(numSubj))) {
+            return response.status(403).json({ success: false, message: 'Bu fənn üzrə yoxlama işi əlavə etmək və ya dəyişmək səlahiyyətiniz yoxdur.' });
+        }
 
         if (!cleanAid) {
             return response.status(400).json({ success: false, message: 'Yazı işi kodu (AID) daxil edilməlidir.' });
@@ -2515,6 +2578,10 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
         if (id) {
             const [existing] = await db.query('SELECT * FROM student_works WHERE id = ?', [id]);
             if (existing.length === 0) return response.status(404).json({ success: false, message: 'Yoxlama işi tapılmadı.' });
+
+            if (!isSuperAdmin && (!allowedSubjs || !allowedSubjs.includes(Number(existing[0].subj)))) {
+                return response.status(403).json({ success: false, message: 'Bu fənnin yoxlama işini redaktə etmək səlahiyyətiniz yoxdur.' });
+            }
 
             await db.query(`
                 UPDATE student_works SET
@@ -2564,6 +2631,7 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
 // 5. Yoxlama işini silmək
 app.post('/api/tasks-manager/work/delete', requireAdminOrTeacher, async (request, response) => {
     try {
+        const { isSuperAdmin, allowedSubjs } = getTasksManagerPermissions(request);
         const { id } = request.body;
         if (!id) return response.status(400).json({ success: false, message: 'ID daxil edilməyib.' });
 
@@ -2571,6 +2639,10 @@ app.post('/api/tasks-manager/work/delete', requireAdminOrTeacher, async (request
         if (existing.length === 0) return response.status(404).json({ success: false, message: 'Yoxlama işi tapılmadı.' });
 
         const work = existing[0];
+        if (!isSuperAdmin && (!allowedSubjs || !allowedSubjs.includes(Number(work.subj)))) {
+            return response.status(403).json({ success: false, message: 'Bu fənnin yoxlama işini silmək səlahiyyətiniz yoxdur.' });
+        }
+
         await db.query('DELETE FROM student_works WHERE id = ?', [id]);
 
         const filePath = path.join(__dirname, 'public', 'image_data', String(work.stage), String(work.subj), work.file_name);
