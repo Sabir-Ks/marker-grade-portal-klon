@@ -1125,12 +1125,12 @@ function requireAdmin(request, response, next) {
     response.redirect('/admin/login');
 }
 
-// Admin və ya müəllim hüquqlarını yoxlayan middleware (Tapşırıqların idarəsi üçün)
+// Admin hüquqlarını yoxlayan API middleware (Tapşırıqların idarəsi yalnız adminlər üçündür)
 function requireAdminOrTeacher(request, response, next) {
-    if (request.session && (request.session.isAdmin || request.session.user)) {
+    if (request.session && request.session.isAdmin) {
         return next();
     }
-    return response.status(401).json({ success: false, message: 'İcazə verilmədi. Zəhmət olmasa sistemə daxil olun.' });
+    return response.status(401).json({ success: false, message: 'İcazə verilmədi. Yalnız adminlər daxil ola bilər.' });
 }
 
 // Admin giriş səhifəsi
@@ -2327,11 +2327,10 @@ app.post('/admin/api/upload-encoder', requireAdmin, async (request, response) =>
 
 // ==================== TAPŞIRIQLAR VƏ YOXLAMA İŞLƏRİ İDARƏETMƏSİ ====================
 
-// Sessiyaya əsasən icazəli fənləri müəyyən edən köməkçi funksiya
+// Sessiyaya əsasən adminin icazəli fənlərini müəyyən edən köməkçi funksiya
 function getTasksManagerPermissions(request) {
     const adminUser = request.session ? request.session.adminUser : null;
     const isAdmin = request.session ? request.session.isAdmin : false;
-    const user = request.session ? request.session.user : null;
 
     if (isAdmin && adminUser) {
         const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
@@ -2356,9 +2355,6 @@ function getTasksManagerPermissions(request) {
             }
         }
         return { isSuperAdmin, allowedSubjs, currentSubj };
-    } else if (user) {
-        const uSubj = Number(user.SUBJ) || 9;
-        return { isSuperAdmin: false, allowedSubjs: [uSubj], currentSubj: uSubj };
     }
 
     return { isSuperAdmin: false, allowedSubjs: [], currentSubj: 9 };
