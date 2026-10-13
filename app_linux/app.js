@@ -207,6 +207,42 @@ async function initDatabase() {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
 
+        // database.sql faylından yeni müəllimləri, tapşırıqları və yoxlama işlərini avtomatik və təhlükəsiz sinxronizasiya et
+        // Mövcud Coğrafiya (SUBJ=9) müəllimlərinə və imtahan nəticələrinə (exam_sessions, exam_evaluations, exam_drafts) toxunulmur
+        const sqlFileCandidates = [
+            path.join(__dirname, 'database.sql'),
+            path.join(__dirname, 'app_linux', 'database.sql')
+        ];
+        const sqlFilePath = sqlFileCandidates.find(p => fs.existsSync(p));
+        if (sqlFilePath) {
+            try {
+                const rawSql = fs.readFileSync(sqlFilePath, 'utf8');
+                const statements = rawSql
+                    .split(/;\s*\r?\n/)
+                    .map(s => s.replace(/^\s*(--.*?\r?\n)+/gm, '').trim())
+                    .filter(s => s.length > 0 && !/^(CREATE\s+DATABASE|USE\s+)/i.test(s));
+
+                const [chemCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 12');
+                const [bioCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 10');
+                const hasChemWorks = (chemCountRows[0]?.cnt || 0) >= 124;
+                const hasBioWorks = (bioCountRows[0]?.cnt || 0) >= 110;
+
+                for (const stmt of statements) {
+                    // Əgər Kimya və ya Biologiya işləri artıq bazada tamdırsa, təkrar INSERT etmə
+                    if (hasChemWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(8, 12, '1'")) {
+                        continue;
+                    }
+                    if (hasBioWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(18, 10, '1'")) {
+                        continue;
+                    }
+                    await db.query(stmt);
+                }
+                console.log('database.sql sinxronizasiyası uğurla tamamlandı (Coğrafiya məlumatları qorundu).');
+            } catch (syncErr) {
+                console.error('database.sql avtomatik sinxronizasiya xətası:', syncErr.message);
+            }
+        }
+
         console.log('MySQL cədvəlləri hazırdır.');
         await refreshExamTasksMap();
         await refreshStudentWorksMap();

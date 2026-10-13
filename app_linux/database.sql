@@ -8,9 +8,9 @@ USE `marker_trial`;
 
 -- ---------------------------------------------------------
 -- Cədvəl strukturu: `markers14` (İmtahana daxil olan markerlər)
+-- Mövcud Coğrafiya (SUBJ=9) müəllimləri və əlavə edilmiş markerlər qorunur
 -- ---------------------------------------------------------
-DROP TABLE IF EXISTS `markers14`;
-CREATE TABLE `markers14` (
+CREATE TABLE IF NOT EXISTS `markers14` (
   `FIN` varchar(20) NOT NULL,
   `SAA` varchar(100) DEFAULT NULL,
   `SUBJ` int DEFAULT NULL,
@@ -1456,7 +1456,10 @@ INSERT INTO `markers14` (`FIN`, `SAA`, `SUBJ`, `STATE`) VALUES
 ('65HV01', 'Salmanov Bayram Aydın', 1, 1),
 ('11D1BY', 'İsmayılova Sona Rüstəm', 1, 1),
 ('3XB8NZ', 'Səlimova İlahə MUSA', 1, 1),
-('2A1F878', 'Eyvazova Yeganə Əlisahib', 1, 1);
+('2A1F878', 'Eyvazova Yeganə Əlisahib', 1, 1)
+ON DUPLICATE KEY UPDATE
+  `SUBJ` = IF(`SUBJ` = 9, `SUBJ`, VALUES(`SUBJ`)),
+  `SAA` = IF(`SUBJ` = 9, `SAA`, VALUES(`SAA`));
 
 
 -- ==========================================
@@ -1474,7 +1477,7 @@ CREATE TABLE IF NOT EXISTS exam_tasks (
     UNIQUE KEY uq_subj_exam_task (subj, exam, task_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO exam_tasks (id, subj, exam, task_number, task_order, question_image, meyar_image) VALUES
+INSERT IGNORE INTO exam_tasks (id, subj, exam, task_number, task_order, question_image, meyar_image) VALUES
 (1, 9, '214', '58', 1, '/public/image_question/9/214/sual_Страница_1.jpg', '/public/image_meyar/9/214/1.jpg'),
 (2, 9, '214', '59', 1, '/public/image_question/9/214/sual_Страница_2.jpg', '/public/image_meyar/9/214/2.jpg'),
 (3, 9, '214', '60', 1, '/public/image_question/9/214/sual_Страница_3.jpg', '/public/image_meyar/9/214/3.jpg'),
@@ -1502,7 +1505,7 @@ CREATE TABLE IF NOT EXISTS student_works (
     INDEX idx_exam_task (exam, task_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO student_works (id, task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, etalon_note) VALUES
+INSERT IGNORE INTO student_works (id, task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, etalon_note) VALUES
 (1, 2, 9, '214', '59', 1, '38295639', '38295639_214_59.jpg', '/public/image_data/1/9/38295639_214_59.jpg', 1.00, 'Yazı işində birinci sütunda tələb olunan okeanlardan Şimal Buzlu və Atlantik doğru yazılıb. İkinci sütunda tələb olunan dənizlərdən Qırmızı dəniz və Aralıq dənizi səhv yazılıb. Üçüncü sütunda tələb olunan okean cərəyanı isə yazılmayıb. Yazı işində yalnız bir (birinci) sütun tam, səhvsiz yazıldığı və bu sütun üzrə əlavə səhv məlumat olmadığı üçün meyarın "E" bəndinə əsasən 1 balla qiymətləndirilir.'),
 (2, 2, 9, '214', '59', 1, '38925408', '38925408_214_59.jpg', '/public/image_data/1/9/38925408_214_59.jpg', 2.00, 'Yazı işində birinci sütunda tələb olunan okeanlardan biri doğru (Atlantik) yazılıb, digəri isə yazılmayıb. İkinci və üçüncü sütunlar tam düzgün yazılıb. Meyarın D bəndinə (4 düz, 0 səhv) əsasən yazı işi 2 balla qiymətləndirilib.'),
 (3, 1, 9, '214', '58', 1, '38925579', '38925579_214_58.jpg', '/public/image_data/1/9/38925579_214_58.jpg', 0.00, 'Yazı işində birinci sütunda tələb olunan A dağları (Skandinaviya) doğru yazılıb, lakin ən yüksək zirvəsi yazılmayıb. İkinci sütunda işıqlanma qurşaqlarından biri (Arktik) səhv, digəri (mülayim) isə doğru yazılıb. Üçüncü sütundakı dağ silsiləsi (Qrenlandiya) isə səhv yazılıb. Yazı işində heç bir sütun tam və doğru yazılmadığı üçün, həmçinin iki düz, iki səhv məlumat yazıldığı üçün meyara əsasən yazı işi 0 balla qiymətləndirilib.'),
@@ -1876,3 +1879,19 @@ INSERT INTO student_works (task_id, subj, exam, task_number, stage, pupil_code, 
 (22, 10, '2', '30', 2, '789946', '789946_1_4_10_A_30.jpg_1B.jpg', '/public/image_data/2/10/789946_1_4_10_A_30.jpg_1B.jpg', 1.00, NULL),
 (22, 10, '2', '30', 1, '898169', '898169_1_4_10_C_30.jpg_1C.jpg', '/public/image_data/1/10/898169_1_4_10_C_30.jpg_1C.jpg', 1.00, 'Yazı işində canlıların cinsiyyəti təyin edilərək, başlanğıc hüceyrə sayı və bölünməyə məruz qalan hüceyrə sayları (6 hüceyrə) izahlar verilərək düzgün əsaslandırılmışdır, lakin hüceyrələrdəki X cinsi xromosomlarının sayının cəmi yanlış tapılmışdır. İş meyarın B bəndinə əsasən (A və C atlarının müvafiq olaraq cinsiyyəti, başlanğıc hüceyrə sayı və bölünməyə məruz qalan hüceyrə sayları (6 hüceyrə) izahlar verilərək düzgün əsaslandırılmışdır, lakin atların bölünməyə məruz qalan hüceyrələrinin X cinsi xromosomlarının sayının cəmi səhv hesablanıb;) 1 balla qiymətləndirilib.'),
 (22, 10, '2', '30', 1, '927379', '927379_1_4_10_A_30.jpg_1B.jpg', '/public/image_data/1/10/927379_1_4_10_A_30.jpg_1B.jpg', 1.00, 'Yazı işində canlıların cinsiyyəti təyin edilərək, başlanğıc hüceyrə sayı və bölünməyə məruz qalan hüceyrə sayları (6 hüceyrə) izahlar verilərək düzgün əsaslandırılmışdır, lakin hüceyrələrdəki X cinsi xromosomlarının sayının cəmi yanlış tapılmışdır. İş meyarın B bəndinə əsasən (A və C atlarının müvafiq olaraq cinsiyyəti, başlanğıc hüceyrə sayı və bölünməyə məruz qalan hüceyrə sayları (6 hüceyrə) izahlar verilərək düzgün əsaslandırılmışdır, lakin atların bölünməyə məruz qalan hüceyrələrinin X cinsi xromosomlarının sayının cəmi səhv hesablanıb;) 1 balla qiymətləndirilib.');
+
+-- Eyni yoxlama işinin təkrar düşməsinin qarşısını al (Coğrafiya SUBJ=9 toxunulmaz qalır)
+DELETE sw1 FROM student_works sw1
+INNER JOIN student_works sw2
+WHERE sw1.id > sw2.id
+  AND sw1.subj IN (10, 12)
+  AND sw1.subj = sw2.subj
+  AND sw1.stage = sw2.stage
+  AND sw1.file_name = sw2.file_name;
+
+-- Kimya (12) və Biologiya (10) yoxlama işlərinin task_id sütununu exam_tasks cədvəli ilə dəqiq əlaqələndir
+UPDATE student_works sw
+INNER JOIN exam_tasks et ON sw.subj = et.subj AND sw.exam = et.exam AND sw.task_number = et.task_number
+SET sw.task_id = et.id
+WHERE sw.subj IN (10, 12);
+
