@@ -1456,10 +1456,17 @@ INSERT INTO `markers14` (`FIN`, `SAA`, `SUBJ`, `STATE`) VALUES
 ('65HV01', 'Salmanov Bayram Aydın', 1, 1),
 ('11D1BY', 'İsmayılova Sona Rüstəm', 1, 1),
 ('3XB8NZ', 'Səlimova İlahə MUSA', 1, 1),
-('2A1F878', 'Eyvazova Yeganə Əlisahib', 1, 1)
+('2A1F878', 'Eyvazova Yeganə Əlisahib', 1, 1),
+('1CB6S5G', 'QULİYEV MƏĞRUR MAHUR', 10, 1),
+('1DNXKT6', 'HACIYEVA GÜLNAR VAHİD', 10, 1)
 ON DUPLICATE KEY UPDATE
   `SUBJ` = IF(`SUBJ` = 9, `SUBJ`, VALUES(`SUBJ`)),
   `SAA` = IF(`SUBJ` = 9, `SAA`, VALUES(`SAA`));
+
+UPDATE `markers14` SET `SUBJ` = 10 WHERE `SUBJ` = 6;
+UPDATE `markers14` SET `SUBJ` = 12 WHERE `SUBJ` = 5;
+UPDATE `markers14` SET `SUBJ` = 11 WHERE `SUBJ` = 4;
+
 
 
 -- ==========================================

@@ -213,10 +213,10 @@ async function initDatabase() {
             path.join(__dirname, 'database.sql'),
             path.join(__dirname, 'app_linux', 'database.sql')
         ];
-        const sqlFilePath = sqlFileCandidates.find(p => fs.existsSync(p));
+        const sqlFilePath = sqlFileCandidates.find(p => fsSync.existsSync(p));
         if (sqlFilePath) {
             try {
-                const rawSql = fs.readFileSync(sqlFilePath, 'utf8');
+                const rawSql = fsSync.readFileSync(sqlFilePath, 'utf8');
                 const statements = rawSql
                     .split(/;\s*\r?\n/)
                     .map(s => s.replace(/^\s*(--.*?\r?\n)+/gm, '').trim())
@@ -235,7 +235,11 @@ async function initDatabase() {
                     if (hasBioWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(18, 10, '1'")) {
                         continue;
                     }
-                    await db.query(stmt);
+                    try {
+                        await db.query(stmt);
+                    } catch (stmtErr) {
+                        console.error('SQL ifadə xətası:', stmtErr.message);
+                    }
                 }
                 console.log('database.sql sinxronizasiyası uğurla tamamlandı (Coğrafiya məlumatları qorundu).');
             } catch (syncErr) {
@@ -1243,10 +1247,10 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 selectedSubj = adminInfo.allowedSubjs[0];
             } else {
                 const parsed = Number(querySubj);
-                if (querySubj && adminInfo.allowedSubjs.includes(parsed)) {
+                if (querySubj && querySubj !== 'all' && adminInfo.allowedSubjs.includes(parsed)) {
                     selectedSubj = parsed;
                 } else {
-                    selectedSubj = adminInfo.allowedSubjs[0];
+                    selectedSubj = 'all';
                 }
             }
         }
@@ -1254,8 +1258,13 @@ app.get('/admin', requireAdmin, async (request, response) => {
         // Fənn filtri ilə müəllimləri sorğulayırıq
         let teachers = [];
         if (selectedSubj === 'all') {
-            const [rows] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
-            teachers = rows;
+            if (isSuperAdmin) {
+                const [rows] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
+                teachers = rows;
+            } else {
+                const [rows] = await db.query('SELECT * FROM markers14 WHERE SUBJ IN (?) ORDER BY SAA ASC', [adminInfo.allowedSubjs]);
+                teachers = rows;
+            }
         } else {
             const [rows] = await db.query('SELECT * FROM markers14 WHERE SUBJ = ? ORDER BY SAA ASC', [selectedSubj]);
             teachers = rows;
@@ -1508,18 +1517,23 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                 selectedSubj = adminInfo.allowedSubjs[0];
             } else {
                 const parsed = Number(querySubj);
-                if (querySubj && adminInfo.allowedSubjs.includes(parsed)) {
+                if (querySubj && querySubj !== 'all' && adminInfo.allowedSubjs.includes(parsed)) {
                     selectedSubj = parsed;
                 } else {
-                    selectedSubj = adminInfo.allowedSubjs[0];
+                    selectedSubj = 'all';
                 }
             }
         }
 
         let teachers = [];
         if (selectedSubj === 'all') {
-            const [rows] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
-            teachers = rows;
+            if (isSuperAdmin) {
+                const [rows] = await db.query('SELECT * FROM markers14 ORDER BY SAA ASC');
+                teachers = rows;
+            } else {
+                const [rows] = await db.query('SELECT * FROM markers14 WHERE SUBJ IN (?) ORDER BY SAA ASC', [adminInfo.allowedSubjs]);
+                teachers = rows;
+            }
         } else {
             const [rows] = await db.query('SELECT * FROM markers14 WHERE SUBJ = ? ORDER BY SAA ASC', [selectedSubj]);
             teachers = rows;

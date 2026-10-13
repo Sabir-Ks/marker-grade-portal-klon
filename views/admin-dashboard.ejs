@@ -1459,9 +1459,9 @@
                 <div class="subj-selector-container">
                     <label for="adminSubjSelect" class="subj-selector-label">📚 Fənn:</label>
                     <select id="adminSubjSelect" class="admin-subj-select" onchange="onAdminSubjChange(this.value)">
-                        <% if (isSuperAdmin) { %>
-                            <option value="all" <%= selectedSubj === 'all' ? 'selected' : '' %>>🌐 Bütün Fənlər</option>
-                        <% } %>
+                        <option value="all" <%= selectedSubj === 'all' ? 'selected' : '' %>>
+                            🌐 <%= isSuperAdmin ? 'Bütün Fənlər' : 'Bütün Fənlərim' %>
+                        </option>
                         <% adminSubjects.forEach(s => { %>
                             <option value="<%= s.id %>" <%= String(selectedSubj) === String(s.id) ? 'selected' : '' %>>
                                 <%= s.name %>
