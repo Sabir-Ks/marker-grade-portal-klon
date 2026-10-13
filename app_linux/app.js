@@ -22,10 +22,16 @@ const SUBJS = {
     10: 'Biologiya',
     11: 'Fizika',
     12: 'Kimya',
-    13: 'İngilis dili'
+    13: 'İngilis dili',
+    14: 'Fransız dili',
+    15: 'Alman dili',
+    16: 'Gürcü dili',
+    17: 'Ərəb dili',
+    18: 'Fars dili',
+    19: 'İnformatika'
 };
 
-const CANONICAL_SUBJECT_IDS = [1, 2, 3, 7, 9, 10, 11, 12, 13];
+const CANONICAL_SUBJECT_IDS = [1, 2, 3, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 const ALL_SUBJECTS = CANONICAL_SUBJECT_IDS.map(id => ({ id, name: SUBJS[id] }));
 
 function getSubjectName(subjId) {
@@ -59,13 +65,13 @@ const ADMIN_ACCOUNTS = {
         password: 'imameli19',
         name: 'İmaməli Rzayev',
         role: 'admin',
-        allowedSubjs: [2, 11] // Riyaziyyat (2), Fizika (11)
+        allowedSubjs: [2, 11, 19] // Riyaziyyat (2), Fizika (11), İnformatika (19)
     },
     'aysel.dim22': {
         password: 'aysel22',
         name: 'Aysel Məmmədova',
         role: 'admin',
-        allowedSubjs: [13] // İngilis dili (13)
+        allowedSubjs: [13, 14, 15, 17, 18] // İngilis (13), Fransız (14), Alman (15), Ərəb (17), Fars (18)
     },
     'goycek.dim27': {
         password: 'goycek27',
@@ -77,13 +83,13 @@ const ADMIN_ACCOUNTS = {
         password: 'lala29',
         name: 'Lalə Musayeva',
         role: 'admin',
-        allowedSubjs: [3] // Rus dili (3)
+        allowedSubjs: [3, 16] // Rus dili (3), Gürcü dili (16)
     },
     'turkan.dim30': {
         password: 'turkan30',
         name: 'Türkan İbadova',
         role: 'admin',
-        allowedSubjs: [3] // Rus dili (3)
+        allowedSubjs: [3, 16] // Rus dili (3), Gürcü dili (16)
     }
 };
 
@@ -224,10 +230,16 @@ async function initDatabase() {
 
                 const [chemCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 12');
                 const [bioCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 10');
+                const [infoMarkerRows] = await db.query('SELECT COUNT(*) AS cnt FROM markers14 WHERE SUBJ = 19');
                 const hasChemWorks = (chemCountRows[0]?.cnt || 0) >= 124;
                 const hasBioWorks = (bioCountRows[0]?.cnt || 0) >= 110;
+                const hasHtmlTreningMarkers = (infoMarkerRows[0]?.cnt || 0) >= 31;
 
                 for (const stmt of statements) {
+                    // Əgər HTML_TRENİNG markerləri artıq yüklənibsə, növbəti restartlarda əl ilə əlavə edilən markerləri silmə
+                    if (hasHtmlTreningMarkers && /^DELETE\s+FROM\s+`?markers14`?/i.test(stmt)) {
+                        continue;
+                    }
                     // Əgər Kimya və ya Biologiya işləri artıq bazada tamdırsa, təkrar INSERT etmə
                     if (hasChemWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(8, 12, '1'")) {
                         continue;
