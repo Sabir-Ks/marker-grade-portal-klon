@@ -154,10 +154,20 @@ async function initDatabase() {
                 initial_comment TEXT,
                 encoder_note TEXT,
                 encoder_result VARCHAR(10),
+                admin_rating VARCHAR(20) DEFAULT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 INDEX idx_eval_marker (marker_fin, stage, part)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
+
+        try {
+            const [cols] = await db.query("SHOW COLUMNS FROM exam_evaluations LIKE 'admin_rating'");
+            if (cols.length === 0) {
+                await db.query("ALTER TABLE exam_evaluations ADD COLUMN admin_rating VARCHAR(20) DEFAULT NULL");
+            }
+        } catch (colErr) {
+            console.warn('admin_rating sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
+        }
 
         await db.query(`
             CREATE TABLE IF NOT EXISTS exam_drafts (
@@ -1843,6 +1853,10 @@ app.get('/admin', requireAdmin, async (request, response) => {
             const changedScoresCount = sEvals.filter(e => e.isScoreChanged).length;
             const accuracyPct = totalTasks > 0 ? Math.round((correctCount / totalTasks) * 100) : 0;
 
+            const tamCount = sEvals.filter(e => e.admin_rating === 'Tam').length;
+            const qismenCount = sEvals.filter(e => e.admin_rating === 'Qismən').length;
+            const sehvCount = sEvals.filter(e => e.admin_rating === 'Səhv').length;
+
             let stageLabel = '';
             if (s.stage === 1 && s.part === 1) stageLabel = 'Mərhələ 1, Hissə 1 (İlkin)';
             else if (s.stage === 1 && s.part === 2) stageLabel = 'Mərhələ 1, Hissə 2 (Müqayisə)';
@@ -1867,6 +1881,9 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 changedReviewsCount,
                 changedScoresCount,
                 hasChanges: (changedReviewsCount > 0 || changedScoresCount > 0),
+                tamCount,
+                qismenCount,
+                sehvCount,
                 evaluations: sEvals
             });
         }
@@ -2052,6 +2069,10 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             const changedScoresCount = sEvals.filter(e => e.isScoreChanged).length;
             const accuracyPct = totalTasks > 0 ? Math.round((correctCount / totalTasks) * 100) : 0;
 
+            const tamCount = sEvals.filter(e => e.admin_rating === 'Tam').length;
+            const qismenCount = sEvals.filter(e => e.admin_rating === 'Qismən').length;
+            const sehvCount = sEvals.filter(e => e.admin_rating === 'Səhv').length;
+
             const stageKey = `${s.stage}_${s.part}`;
             if (filterStage && filterStage !== 'all' && stageKey !== filterStage) continue;
             if (onlyChanged === '1' && changedReviewsCount === 0 && changedScoresCount === 0) continue;
@@ -2078,6 +2099,9 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                 'Cəmi Sual': totalTasks,
                 'Doğru Cavab': correctCount,
                 'Fərqli Cavab': wrongCount,
+                'Admin Qiymətləndirməsi (Tam)': tamCount,
+                'Admin Qiymətləndirməsi (Qismən)': qismenCount,
+                'Admin Qiymətləndirməsi (Səhv)': sehvCount,
                 '2-ci Hissədə Rəy Dəyişib': changedReviewsCount > 0 ? `${changedReviewsCount} rəy` : (s.part === 2 ? 'Dəyişməyib' : '-'),
                 '2-ci Hissədə Bal Dəyişib': changedScoresCount > 0 ? `${changedScoresCount} bal` : (s.part === 2 ? 'Dəyişməyib' : '-'),
                 'Tamamlanma Tarixi': createdStr
@@ -2097,6 +2121,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                     'Daxil Edilən Bal (Marker)': e.teacherScore,
                     'Excel Əsl Balı (encoder.xlsx)': e.realScore,
                     'Bal Uyğunluğu': e.isScoreMatch ? 'Doğru (Eynidir)' : 'Fərqlidir',
+                    'Admin Qiymətləndirməsi (Tam/Qismən/Səhv)': e.admin_rating || 'Qiymətləndirilməyib',
                     'Müəllim Rəyi': e.comment || '',
                     '1-ci Hissədəki İlkin Rəy': s.part === 2 ? (e.initialComment || '') : '',
                     '2-ci Hissədə Rəy Dəyişib?': s.part === 2 ? (e.isCommentChanged ? 'Bəli' : 'Xeyr') : '-',
@@ -2150,6 +2175,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
         wsSummary['!cols'] = [
             { wch: 10 }, { wch: 16 }, { wch: 30 }, { wch: 14 }, { wch: 8 }, { wch: 8 },
             { wch: 28 }, { wch: 26 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 12 },
+            { wch: 24 }, { wch: 26 }, { wch: 24 },
             { wch: 22 }, { wch: 22 }, { wch: 20 }
         ];
         xlsx.utils.book_append_sheet(wb, wsSummary, 'İcmal və Ballar');
@@ -2158,6 +2184,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
         wsDetails['!cols'] = [
             { wch: 10 }, { wch: 16 }, { wch: 30 }, { wch: 26 }, { wch: 8 }, { wch: 24 },
             { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 22 }, { wch: 24 }, { wch: 16 },
+            { wch: 32 },
             { wch: 45 }, { wch: 45 }, { wch: 22 }, { wch: 22 }, { wch: 22 }, { wch: 50 },
             { wch: 20 }
         ];
@@ -2455,6 +2482,144 @@ app.post('/admin/api/recalculate-etalon', requireAdmin, async (request, response
             success: false,
             message: 'Yenidən hesablama zamanı xəta baş verdi: ' + err.message
         });
+    }
+});
+
+// Admin tərəfindən müəllimin hər bir tapşırığının (Tam, Qismən, Səhv) qiymətləndirilməsi
+app.post('/admin/api/evaluation/rate', requireAdmin, async (request, response) => {
+    try {
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+
+        const { evalId, rating } = request.body || {};
+        const idNum = parseInt(evalId, 10);
+        if (!idNum) {
+            return response.status(400).json({ success: false, message: 'Tapşırıq ID-si yanlışdır.' });
+        }
+
+        const validRatings = ['Tam', 'Qismən', 'Səhv', ''];
+        const cleanRating = rating ? String(rating).trim() : '';
+        if (!validRatings.includes(cleanRating)) {
+            return response.status(400).json({ success: false, message: 'Yanlış qiymətləndirmə dəyəri. Yalnız Tam, Qismən və ya Səhv seçilə bilər.' });
+        }
+
+        const [evRows] = await db.query('SELECT * FROM exam_evaluations WHERE id = ?', [idNum]);
+        if (evRows.length === 0) {
+            return response.status(404).json({ success: false, message: 'Qiymətləndirmə qeydi tapılmadı.' });
+        }
+        const ev = evRows[0];
+
+        if (!isSuperAdmin) {
+            const [mRows] = await db.query('SELECT SUBJ FROM markers14 WHERE FIN = ?', [ev.marker_fin]);
+            if (mRows.length > 0 && !adminInfo.allowedSubjs.includes(Number(mRows[0].SUBJ))) {
+                return response.status(403).json({ success: false, message: 'Bu fənnin müəllimini qiymətləndirmək səlahiyyətiniz yoxdur.' });
+            }
+        }
+
+        const dbVal = cleanRating === '' ? null : cleanRating;
+        await db.query('UPDATE exam_evaluations SET admin_rating = ? WHERE id = ?', [dbVal, idNum]);
+
+        // Sessiya üzrə yenilənmiş sayları hesablayırıq
+        const [sessionEvals] = await db.query('SELECT admin_rating FROM exam_evaluations WHERE session_id = ?', [ev.session_id]);
+        const tamCount = sessionEvals.filter(r => r.admin_rating === 'Tam').length;
+        const qismenCount = sessionEvals.filter(r => r.admin_rating === 'Qismən').length;
+        const sehvCount = sessionEvals.filter(r => r.admin_rating === 'Səhv').length;
+
+        return response.json({
+            success: true,
+            evalId: idNum,
+            sessionId: ev.session_id,
+            admin_rating: dbVal,
+            sessionCounts: { tamCount, qismenCount, sehvCount }
+        });
+    } catch (err) {
+        console.error('Admin qiymətləndirmə xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
+    }
+});
+
+// Admin tərəfindən müəllimin yazdığı balın redaktə (edit) edilməsi
+app.post('/admin/api/evaluation/update-score', requireAdmin, async (request, response) => {
+    try {
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+
+        const { evalId, newScore } = request.body || {};
+        const idNum = parseInt(evalId, 10);
+        if (!idNum) {
+            return response.status(400).json({ success: false, message: 'Tapşırıq ID-si yanlışdır.' });
+        }
+
+        if (newScore === undefined || newScore === null || String(newScore).trim() === '') {
+            return response.status(400).json({ success: false, message: 'Yeni bal daxil edilməlidir.' });
+        }
+
+        const cleanScore = formatScoreValue(newScore);
+
+        const [evRows] = await db.query('SELECT * FROM exam_evaluations WHERE id = ?', [idNum]);
+        if (evRows.length === 0) {
+            return response.status(404).json({ success: false, message: 'Qiymətləndirmə qeydi tapılmadı.' });
+        }
+        const ev = evRows[0];
+
+        let teacherSubj = 9;
+        const [mRows] = await db.query('SELECT SUBJ FROM markers14 WHERE FIN = ?', [ev.marker_fin]);
+        if (mRows.length > 0) {
+            teacherSubj = Number(mRows[0].SUBJ) || 9;
+        }
+
+        if (!isSuperAdmin && !adminInfo.allowedSubjs.includes(teacherSubj)) {
+            return response.status(403).json({ success: false, message: 'Bu fənnin müəlliminin balını redaktə etmək səlahiyyətiniz yoxdur.' });
+        }
+
+        await db.query('UPDATE exam_evaluations SET score = ? WHERE id = ?', [cleanScore, idNum]);
+
+        // Cari tapşırığın etalon balı ilə müqayisəsi
+        const aid = String(ev.aid || (ev.file_name ? ev.file_name.split('_')[0] : ''));
+        const enc = getTaskEtalon(ev.file_name, teacherSubj, aid, ev.exam, ev.question, ev.stage);
+        const rawRealScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (ev.encoder_result !== null && ev.encoder_result !== undefined ? String(ev.encoder_result) : '');
+        const realScore = formatScoreValue(rawRealScore);
+        const isScoreMatch = (cleanScore !== '' && realScore !== '' && cleanScore === realScore);
+
+        // Sessiya üzrə ümumi dəqiqliyi yenidən hesablayırıq
+        const [sessionEvals] = await db.query('SELECT * FROM exam_evaluations WHERE session_id = ? ORDER BY task_order ASC', [ev.session_id]);
+        let correctCount = 0;
+        const totalTasks = sessionEvals.length;
+        for (const sEv of sessionEvals) {
+            const sAid = String(sEv.aid || (sEv.file_name ? sEv.file_name.split('_')[0] : ''));
+            const sEnc = getTaskEtalon(sEv.file_name, teacherSubj, sAid, sEv.exam, sEv.question, sEv.stage);
+            const sRawReal = (sEnc.result !== undefined && sEnc.result !== '') ? String(sEnc.result) : (sEv.encoder_result !== null && sEv.encoder_result !== undefined ? String(sEv.encoder_result) : '');
+            const sReal = formatScoreValue(sRawReal);
+            const sTeacher = formatScoreValue(sEv.score !== null && sEv.score !== undefined ? sEv.score : '');
+            if (sTeacher !== '' && sReal !== '' && sTeacher === sReal) {
+                correctCount++;
+            }
+        }
+        const accuracyPct = totalTasks > 0 ? Math.round((correctCount / totalTasks) * 100) : 0;
+
+        console.log(`Admin (${adminUser}) FİN: ${ev.marker_fin} müəlliminin tapşırığının (ID: ${idNum}, Fayl: ${ev.file_name}) balını ${ev.score} -> ${cleanScore} olaraq dəyişdi.`);
+
+        return response.json({
+            success: true,
+            evalId: idNum,
+            sessionId: ev.session_id,
+            newScore: cleanScore,
+            realScore,
+            isScoreMatch,
+            sessionStats: {
+                sessionId: ev.session_id,
+                correctCount,
+                totalTasks,
+                wrongCount: totalTasks - correctCount,
+                accuracyPct,
+                ratioStr: `${correctCount} / ${totalTasks}`
+            }
+        });
+    } catch (err) {
+        console.error('Bal redaktəsi xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
     }
 });
 

@@ -1454,6 +1454,103 @@
             color: #7c2d12;
         }
 
+        /* Admin Tapşırıq Qiymətləndirməsi (Tam, Qismən, Səhv) və Bal Redaktəsi */
+        .admin-rating-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+        }
+        .btn-admin-rate {
+            border: 1px solid transparent;
+            background: transparent;
+            color: #475569;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            white-space: nowrap;
+        }
+        .btn-admin-rate:hover {
+            background: #ffffff;
+            color: #0f172a;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+        .btn-admin-rate.rate-tam.active {
+            background: #16a34a;
+            color: #ffffff;
+            border-color: #15803d;
+            box-shadow: 0 1px 3px rgba(22, 163, 74, 0.3);
+        }
+        .btn-admin-rate.rate-qismen.active {
+            background: #d97706;
+            color: #ffffff;
+            border-color: #b45309;
+            box-shadow: 0 1px 3px rgba(217, 119, 6, 0.3);
+        }
+        .btn-admin-rate.rate-sehv.active {
+            background: #dc2626;
+            color: #ffffff;
+            border-color: #b91c1c;
+            box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
+        }
+        .admin-score-edit-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .admin-score-select {
+            appearance: auto;
+            background: #eff6ff;
+            color: #1e3a8a;
+            border: 1.5px solid #93c5fd;
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .admin-score-select:hover, .admin-score-select:focus {
+            border-color: #2563eb;
+            background: #dbeafe;
+            outline: none;
+        }
+        .eval-save-toast {
+            font-size: 11px;
+            font-weight: 700;
+            color: #16a34a;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+        }
+        .eval-save-toast.show {
+            opacity: 1;
+        }
+        .session-rating-mini {
+            display: flex;
+            gap: 4px;
+            margin-top: 4px;
+            flex-wrap: wrap;
+        }
+        .session-rating-mini span {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 4px;
+        }
+        .sr-tam { background: #dcfce7; color: #15803d; }
+        .sr-qismen { background: #fef3c7; color: #b45309; }
+        .sr-sehv { background: #fee2e2; color: #b91c1c; }
+
         /* Footer */
         .footer {
             background: #ffffff;
@@ -1798,12 +1895,19 @@
                                         </span>
                                     </td>
                                     <td>
-                                        <div class="accuracy-pill <%= pillClass %>">
+                                        <div class="accuracy-pill <%= pillClass %>" id="session-acc-pill-<%= s.sessionId %>">
                                             <span><%= s.ratioStr %></span>
                                             <span>(<%= s.accuracyPct %>%)</span>
                                         </div>
-                                        <div class="accuracy-sub">
+                                        <div class="accuracy-sub" id="session-acc-sub-<%= s.sessionId %>">
                                             ✓ <%= s.correctCount %> doğru / ✗ <%= s.totalTasks - s.correctCount %> fərqli
+                                        </div>
+                                        <div class="session-rating-mini" id="session-rating-mini-<%= s.sessionId %>">
+                                            <% if (s.tamCount > 0 || s.qismenCount > 0 || s.sehvCount > 0) { %>
+                                                <span class="sr-tam">Tam: <%= s.tamCount %></span>
+                                                <span class="sr-qismen">Qismən: <%= s.qismenCount %></span>
+                                                <span class="sr-sehv">Səhv: <%= s.sehvCount %></span>
+                                            <% } %>
                                         </div>
                                     </td>
                                     <td>
@@ -1840,23 +1944,26 @@
                                                     </strong>
                                                 </div>
                                                 <div style="font-size: 12.5px;">
-                                                    Etalon Dəqiqlik Qiymətləndirməsi: <strong style="color: #1e3a8a; font-size: 13.5px;"><%= s.ratioStr %> (<%= s.accuracyPct %>%)</strong>
+                                                    Etalon Dəqiqlik Qiymətləndirməsi: <strong id="session-header-acc-<%= s.sessionId %>" style="color: #1e3a8a; font-size: 13.5px;"><%= s.ratioStr %> (<%= s.accuracyPct %>%)</strong>
                                                 </div>
                                             </div>
 
                                             <table class="subtable-tasks">
                                                 <thead>
                                                     <tr>
-                                                        <th style="width: 65px;">№</th>
-                                                        <th style="width: 230px;">Yazı İşi / Fayl</th>
-                                                        <th style="width: 105px;">Daxil Edilən Bal</th>
-                                                        <th style="width: 105px;">Excel Əsl Balı</th>
-                                                        <th style="width: 165px;">Qiymətləndirmə</th>
+                                                        <th style="width: 60px;">№</th>
+                                                        <th style="width: 220px;">Yazı İşi / Fayl</th>
+                                                        <th style="width: 145px;">Müəllimin Balı (Düzəliş)</th>
+                                                        <th style="width: 95px;">Excel Əsl Balı</th>
+                                                        <th style="width: 155px;">Etalon Uyğunluq</th>
+                                                        <th style="width: 215px;">Admin Qiymətləndirməsi</th>
                                                         <th>Rəylər və Dəyişikliklər (Excel Etalon ilə yanaşı)</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    <% s.evaluations.forEach((e, qIdx) => { %>
+                                                    <% s.evaluations.forEach((e, qIdx) => { 
+                                                        const curScoreStr = (e.teacherScore !== '' && e.teacherScore !== null && e.teacherScore !== undefined) ? String(e.teacherScore) : '';
+                                                    %>
                                                         <tr>
                                                             <td><strong>Sual <%= qIdx + 1 %></strong></td>
                                                             <td>
@@ -1867,24 +1974,45 @@
                                                                     </div>
                                                                     <button type="button" 
                                                                             class="btn-view-image" 
-                                                                            onclick="openAdminImageModal('<%= e.imagePath || "" %>', '<%= e.questionImage || "" %>', '<%= e.meyarImage || "" %>', 'Sual <%= qIdx + 1 %>: <%= e.file_name %>', 'İmtahan: <%= e.exam || "-" %> | Sual №: <%= e.question || "-" %>', '<%= e.teacherScore %>', '<%= e.realScore %>', '<%= e.comment ? encodeURIComponent(e.comment) : "" %>', '<%= e.realNote ? encodeURIComponent(e.realNote) : "" %>', '<%= s.stage %>')" 
+                                                                            onclick="openAdminImageModal('<%= e.imagePath || "" %>', '<%= e.questionImage || "" %>', '<%= e.meyarImage || "" %>', 'Sual <%= qIdx + 1 %>: <%= e.file_name %>', 'İmtahan: <%= e.exam || "-" %> | Sual №: <%= e.question || "-" %>', '<%= e.teacherScore %>', '<%= e.realScore %>', '<%= e.comment ? encodeURIComponent(e.comment) : "" %>', '<%= e.realNote ? encodeURIComponent(e.realNote) : "" %>', '<%= s.stage %>', <%= e.id %>, '<%= e.admin_rating || "" %>')" 
                                                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                                                         <span>🖼️</span> Bax
                                                                     </button>
                                                                 </div>
                                                             </td>
                                                             <td>
-                                                                <div class="score-box marker"><%= (e.teacherScore !== '' && e.teacherScore !== null) ? e.teacherScore + ' bal' : 'Seçilməyib' %></div>
+                                                                <div class="admin-score-edit-wrap">
+                                                                    <select class="admin-score-select" 
+                                                                            data-eval-score-select="<%= e.id %>" 
+                                                                            onchange="updateTeacherEvalScore(<%= e.id %>, this.value)"
+                                                                            title="Müəllimin yazdığı balı redaktə etmək üçün seçin">
+                                                                        <% if (!['0', '1', '2', '3'].includes(curScoreStr) && curScoreStr !== '') { %>
+                                                                            <option value="<%= curScoreStr %>" selected>✏️ <%= curScoreStr %> bal</option>
+                                                                        <% } %>
+                                                                        <option value="0" <%= curScoreStr === '0' ? 'selected' : '' %>>✏️ 0 bal</option>
+                                                                        <option value="1" <%= curScoreStr === '1' ? 'selected' : '' %>>✏️ 1 bal</option>
+                                                                        <option value="2" <%= curScoreStr === '2' ? 'selected' : '' %>>✏️ 2 bal</option>
+                                                                        <option value="3" <%= curScoreStr === '3' ? 'selected' : '' %>>✏️ 3 bal</option>
+                                                                    </select>
+                                                                    <span class="eval-save-toast" data-eval-toast="<%= e.id %>">✓</span>
+                                                                </div>
                                                             </td>
                                                             <td>
                                                                 <div class="score-box real"><%= (e.realScore !== '' && e.realScore !== null) ? e.realScore + ' bal' : '-' %></div>
                                                             </td>
-                                                            <td>
+                                                            <td data-eval-match="<%= e.id %>">
                                                                 <% if (e.isScoreMatch) { %>
                                                                     <span class="tag-correct">✓ Düzgündür (Eynidir)</span>
                                                                 <% } else { %>
                                                                     <span class="tag-wrong">✗ Fərqlidir (Əsl: <%= e.realScore %>, Daxil: <%= e.teacherScore || '0' %>)</span>
                                                                 <% } %>
+                                                            </td>
+                                                            <td>
+                                                                <div class="admin-rating-group" data-eval-rating-group="<%= e.id %>">
+                                                                    <button type="button" class="btn-admin-rate rate-tam <%= e.admin_rating === 'Tam' ? 'active' : '' %>" data-rate="Tam" onclick="setAdminEvalRating(<%= e.id %>, 'Tam')" title="Tam doğru qiymətləndirib">✓ Tam</button>
+                                                                    <button type="button" class="btn-admin-rate rate-qismen <%= e.admin_rating === 'Qismən' ? 'active' : '' %>" data-rate="Qismən" onclick="setAdminEvalRating(<%= e.id %>, 'Qismən')" title="Qismən doğru qiymətləndirib">◐ Qismən</button>
+                                                                    <button type="button" class="btn-admin-rate rate-sehv <%= e.admin_rating === 'Səhv' ? 'active' : '' %>" data-rate="Səhv" onclick="setAdminEvalRating(<%= e.id %>, 'Səhv')" title="Səhv qiymətləndirib">✗ Səhv</button>
+                                                                </div>
                                                             </td>
                                                             <td>
                                                                 <div class="review-diff-container">
@@ -2348,6 +2476,39 @@
             renderModalContent();
         }
 
+        function buildScoreEditHtml(evalId, curScore) {
+            const curScoreStr = (curScore !== '' && curScore !== null && curScore !== undefined && curScore !== 'undefined') ? String(curScore).trim() : '0';
+            const customOpt = (!['0', '1', '2', '3'].includes(curScoreStr) && curScoreStr !== '')
+                ? `<option value="${curScoreStr}" selected>✏️ ${curScoreStr} bal</option>`
+                : '';
+            return `
+                <div class="admin-score-edit-wrap" style="display: inline-flex;">
+                    <select class="admin-score-select" 
+                            data-eval-score-select="${evalId}" 
+                            onchange="updateTeacherEvalScore(${evalId}, this.value)"
+                            title="Müəllimin yazdığı balı redaktə etmək üçün seçin">
+                        ${customOpt}
+                        <option value="0" ${curScoreStr === '0' ? 'selected' : ''}>✏️ 0 bal</option>
+                        <option value="1" ${curScoreStr === '1' ? 'selected' : ''}>✏️ 1 bal</option>
+                        <option value="2" ${curScoreStr === '2' ? 'selected' : ''}>✏️ 2 bal</option>
+                        <option value="3" ${curScoreStr === '3' ? 'selected' : ''}>✏️ 3 bal</option>
+                    </select>
+                    <span class="eval-save-toast" data-eval-toast="${evalId}">✓</span>
+                </div>
+            `;
+        }
+
+        function buildAdminRatingHtml(evalId, currentRating) {
+            const r = currentRating || '';
+            return `
+                <div class="admin-rating-group" data-eval-rating-group="${evalId}">
+                    <button type="button" class="btn-admin-rate rate-tam ${r === 'Tam' ? 'active' : ''}" data-rate="Tam" onclick="setAdminEvalRating(${evalId}, 'Tam')" title="Tam doğru qiymətləndirib">✓ Tam</button>
+                    <button type="button" class="btn-admin-rate rate-qismen ${r === 'Qismən' ? 'active' : ''}" data-rate="Qismən" onclick="setAdminEvalRating(${evalId}, 'Qismən')" title="Qismən doğru qiymətləndirib">◐ Qismən</button>
+                    <button type="button" class="btn-admin-rate rate-sehv ${r === 'Səhv' ? 'active' : ''}" data-rate="Səhv" onclick="setAdminEvalRating(${evalId}, 'Səhv')" title="Səhv qiymətləndirib">✗ Səhv</button>
+                </div>
+            `;
+        }
+
         function renderModalContent() {
             const container = document.getElementById('modalContentArea');
             if (!currentTeacherData) return;
@@ -2378,6 +2539,7 @@
                     const isCommentChanged = ev.initial_comment && (ev.initial_comment.trim() !== (ev.comment || '').trim());
                     const isScoreChanged = ev.initial_score !== undefined && ev.initial_score !== null && String(ev.initial_score) !== String(ev.score);
                     const isChanged = isCommentChanged || isScoreChanged;
+                    const realVal = ev.realScore !== '' && ev.realScore !== undefined ? ev.realScore : (ev.encoder_result || '-');
 
                     html += `
                         <div class="task-eval-card ${isChanged ? 'is-changed' : ''}">
@@ -2387,13 +2549,17 @@
                                     <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
                                     <button type="button" 
                                             class="btn-view-image" 
-                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}')" 
+                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}')" 
                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                         <span>🖼️</span> Şəkilə bax
                                     </button>
                                 </div>
 
-                                <div>
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <div style="display: flex; align-items: center; gap: 6px;">
+                                        <span style="font-size: 11.5px; font-weight: 700; color: #475569;">Admin Qiyməti:</span>
+                                        ${buildAdminRatingHtml(ev.id, ev.admin_rating)}
+                                    </div>
                                     ${isChanged ? `
                                         <span class="change-alert-pill">
                                             ✏️ Dəyişiklik edilib ${isScoreChanged ? '(Bal dəyişib)' : ''}
@@ -2404,21 +2570,20 @@
                                 </div>
                             </div>
 
-                            <div style="margin-bottom: 8px; font-size: 13.5px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                                <div>
-                                    <strong>Verilən Bal:</strong> 
-                                    <span style="background: ${isScoreChanged ? '#fef08a' : '#e2e8f0'}; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
-                                        ${ev.score} bal ${isScoreChanged ? `(İlkin: ${ev.initial_score} bal)` : ''}
-                                    </span>
+                            <div style="margin-bottom: 10px; font-size: 13.5px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <strong>Müəllimin Balı (Düzəliş):</strong> 
+                                    ${buildScoreEditHtml(ev.id, ev.score)}
+                                    ${isScoreChanged ? `<span style="background: #fef08a; padding: 2px 6px; border-radius: 4px; font-size: 11.5px; font-weight: 700;">(İlkin: ${ev.initial_score} bal)</span>` : ''}
                                 </div>
                                 <div>
                                     <strong>Excel Əsl Balı:</strong>
                                     <span style="background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
-                                        ${ev.realScore !== '' ? ev.realScore + ' bal' : (ev.encoder_result || '-')}
+                                        ${realVal !== '-' ? realVal + ' bal' : '-'}
                                     </span>
                                 </div>
-                                <div>
-                                    ${ev.isScoreMatch ? '<span class="tag-correct">✓ Düzgündür (Eynidir)</span>' : `<span class="tag-wrong">✗ Fərqlidir (Əsl: ${ev.realScore || ev.encoder_result || '0'}, Daxil: ${ev.score || '0'})</span>`}
+                                <div data-eval-match="${ev.id}">
+                                    ${ev.isScoreMatch ? '<span class="tag-correct">✓ Düzgündür (Eynidir)</span>' : `<span class="tag-wrong">✗ Fərqlidir (Əsl: ${realVal}, Daxil: ${ev.score || '0'})</span>`}
                                 </div>
                             </div>
 
@@ -2439,7 +2604,7 @@
 
                             ${(!isStage2 && (ev.realNote || ev.encoder_note)) ? `
                                 <div class="etalon-box-mini">
-                                    <strong>Etalon Qeydi (encoder.xlsx) [Bal: ${ev.realScore || ev.encoder_result || '-'}]:</strong> ${ev.realNote || ev.encoder_note}
+                                    <strong>Etalon Qeydi (encoder.xlsx) [Bal: ${realVal}]:</strong> ${ev.realNote || ev.encoder_note}
                                 </div>
                             ` : ''}
                         </div>
@@ -2448,6 +2613,7 @@
             } else {
                 // S1P1 və ya S2P1 üçün standart kart görünüşü
                 evals.forEach((ev, idx) => {
+                    const realVal = ev.realScore !== '' && ev.realScore !== undefined ? ev.realScore : (ev.encoder_result || '-');
                     html += `
                         <div class="task-eval-card">
                             <div class="task-top-row">
@@ -2456,15 +2622,24 @@
                                     <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
                                     <button type="button" 
                                             class="btn-view-image" 
-                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}')" 
+                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}')" 
                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                         <span>🖼️</span> Şəkilə bax
                                     </button>
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span class="score-box marker">${ev.score || '0'} bal</span>
-                                    <span style="font-size: 11px; color: #64748b;">(Əsl: ${ev.realScore || ev.encoder_result || '-'} bal)</span>
-                                    ${ev.isScoreMatch ? '<span class="tag-correct">✓ Eynidir</span>' : `<span class="tag-wrong">✗ Fərqlidir</span>`}
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <div style="display: flex; align-items: center; gap: 6px;">
+                                        <span style="font-size: 11.5px; font-weight: 700; color: #475569;">Bal:</span>
+                                        ${buildScoreEditHtml(ev.id, ev.score)}
+                                    </div>
+                                    <span style="font-size: 11.5px; color: #64748b; font-weight: 600;">(Əsl: ${realVal} bal)</span>
+                                    <span data-eval-match="${ev.id}">
+                                        ${ev.isScoreMatch ? '<span class="tag-correct">✓ Eynidir</span>' : `<span class="tag-wrong">✗ Fərqlidir (Əsl: ${realVal}, Daxil: ${ev.score || '0'})</span>`}
+                                    </span>
+                                    <div style="display: flex; align-items: center; gap: 6px; border-left: 1px solid #cbd5e1; padding-left: 10px;">
+                                        <span style="font-size: 11.5px; font-weight: 700; color: #475569;">Admin:</span>
+                                        ${buildAdminRatingHtml(ev.id, ev.admin_rating)}
+                                    </div>
                                 </div>
                             </div>
 
@@ -2474,7 +2649,7 @@
 
                             ${(ev.realNote || ev.encoder_note) ? `
                                 <div class="etalon-box-mini">
-                                    <strong>Etalon Qeydi (encoder.xlsx) [Bal: ${ev.realScore || ev.encoder_result || '-'}]:</strong> ${ev.realNote || ev.encoder_note}
+                                    <strong>Etalon Qeydi (encoder.xlsx) [Bal: ${realVal}]:</strong> ${ev.realNote || ev.encoder_note}
                                 </div>
                             ` : ''}
                         </div>
@@ -2487,6 +2662,147 @@
 
         function closeDetailsModal() {
             document.getElementById('detailsModalOverlay').style.display = 'none';
+        }
+
+        // ==================== ADMİN QİYMƏTLƏNDİRMƏSİ (TAM / QİSMƏN / SƏHV) VƏ BAL REDAKTƏSİ ====================
+        function syncEvalInCurrentTeacherData(evalId, updates) {
+            if (!currentTeacherData) return;
+            ['s1p1', 's1p2', 's2p1', 's2p2'].forEach(stageKey => {
+                const list = currentTeacherData[stageKey];
+                if (Array.isArray(list)) {
+                    list.forEach(item => {
+                        if (Number(item.id) === Number(evalId)) {
+                            Object.assign(item, updates);
+                        }
+                    });
+                }
+            });
+        }
+
+        function showEvalSaveToast(evalId) {
+            document.querySelectorAll(`[data-eval-toast="${evalId}"]`).forEach(el => {
+                el.classList.add('show');
+                setTimeout(() => el.classList.remove('show'), 1800);
+            });
+        }
+
+        async function setAdminEvalRating(evalId, clickedRating) {
+            if (!evalId) return;
+            // Əgər artıq həmin düymə aktivdirsə, kliklədikdə seçimi sıfırlamaq imkanı (toggle)
+            const firstGroup = document.querySelector(`[data-eval-rating-group="${evalId}"]`);
+            let currentActive = '';
+            if (firstGroup) {
+                const activeBtn = firstGroup.querySelector('.btn-admin-rate.active');
+                if (activeBtn) currentActive = activeBtn.getAttribute('data-rate') || '';
+            }
+            const nextRating = (currentActive === clickedRating) ? '' : clickedRating;
+
+            try {
+                const res = await fetch('/admin/api/evaluation/rate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ evalId, rating: nextRating })
+                });
+                const data = await res.json();
+                if (!data.success) {
+                    alert('Xəta: ' + (data.message || 'Qiymətləndirmə yadda saxlanılmadı.'));
+                    return;
+                }
+
+                const savedRating = data.rating || '';
+                // Bütün eyni evalId-li düymə qruplarını yenilə (Tab 2, Detal Modalı, Şəkil Modalı)
+                document.querySelectorAll(`[data-eval-rating-group="${evalId}"]`).forEach(group => {
+                    group.querySelectorAll('.btn-admin-rate').forEach(btn => {
+                        const r = btn.getAttribute('data-rate');
+                        btn.classList.toggle('active', r === savedRating);
+                    });
+                });
+
+                // Sessiya icmalındakı Tam / Qismən / Səhv sayğaclarını yenilə
+                if (data.sessionId && data.sessionCounts) {
+                    const miniWrap = document.getElementById(`session-rating-mini-${data.sessionId}`);
+                    if (miniWrap) {
+                        const { tamCount, qismenCount, sehvCount } = data.sessionCounts;
+                        if (tamCount === 0 && qismenCount === 0 && sehvCount === 0) {
+                            miniWrap.innerHTML = `<span class="r-none">Qiymətləndirilməyib</span>`;
+                        } else {
+                            miniWrap.innerHTML = `
+                                <span class="r-tam" title="Tam doğru qiymətləndirilən tapşırıq sayı">✓ Tam: <b class="cnt-tam">${tamCount}</b></span>
+                                <span class="r-qismen" title="Qismən doğru qiymətləndirilən tapşırıq sayı">◐ Qismən: <b class="cnt-qismen">${qismenCount}</b></span>
+                                <span class="r-sehv" title="Səhv qiymətləndirilən tapşırıq sayı">✗ Səhv: <b class="cnt-sehv">${sehvCount}</b></span>
+                            `;
+                        }
+                    }
+                }
+
+                syncEvalInCurrentTeacherData(evalId, { admin_rating: savedRating || null });
+                showEvalSaveToast(evalId);
+            } catch (err) {
+                console.error('Admin rating xətası:', err);
+                alert('Serverlə əlaqə xətası baş verdi.');
+            }
+        }
+
+        async function updateTeacherEvalScore(evalId, newScore) {
+            if (!evalId) return;
+            try {
+                const res = await fetch('/admin/api/evaluation/update-score', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ evalId, score: newScore })
+                });
+                const data = await res.json();
+                if (!data.success) {
+                    alert('Xəta: ' + (data.message || 'Bal yenilənmədi.'));
+                    return;
+                }
+
+                const formattedScore = data.score;
+                const realScore = data.realScore;
+                const isScoreMatch = data.isScoreMatch;
+
+                // Bütün eyni evalId-li select-ləri sinxronlaşdır
+                document.querySelectorAll(`[data-eval-score-select="${evalId}"]`).forEach(sel => {
+                    sel.value = formattedScore;
+                });
+
+                // Uyğunluq etiketlərini yenilə
+                document.querySelectorAll(`[data-eval-match="${evalId}"]`).forEach(matchCell => {
+                    if (isScoreMatch) {
+                        matchCell.innerHTML = `<span class="tag-correct">✓ Düzgündür (Eynidir)</span>`;
+                    } else {
+                        matchCell.innerHTML = `<span class="tag-wrong">✗ Fərqlidir (Əsl: ${realScore}, Daxil: ${formattedScore || '0'})</span>`;
+                    }
+                });
+
+                // Sessiya üzrə uyğunluq faizini yenilə
+                if (data.sessionId && data.sessionStats) {
+                    const { accuracyPct, ratioStr } = data.sessionStats;
+                    const accPill = document.getElementById(`session-acc-pill-${data.sessionId}`);
+                    if (accPill) {
+                        accPill.textContent = `${accuracyPct}% Dəqiqlik`;
+                        accPill.className = `acc-pill ${accuracyPct >= 75 ? 'acc-high' : (accuracyPct >= 45 ? 'acc-mid' : 'acc-low')}`;
+                    }
+                    const accSub = document.getElementById(`session-acc-sub-${data.sessionId}`);
+                    if (accSub) {
+                        accSub.textContent = `${ratioStr} tapşırıq etalonla eynidir`;
+                    }
+                    const headerAcc = document.getElementById(`session-header-acc-${data.sessionId}`);
+                    if (headerAcc) {
+                        headerAcc.textContent = `${ratioStr} (${accuracyPct}%)`;
+                    }
+                }
+
+                syncEvalInCurrentTeacherData(evalId, {
+                    score: formattedScore,
+                    teacherScore: formattedScore,
+                    isScoreMatch: isScoreMatch
+                });
+                showEvalSaveToast(evalId);
+            } catch (err) {
+                console.error('Bal yeniləmə xətası:', err);
+                alert('Serverlə əlaqə xətası baş verdi.');
+            }
         }
 
         // Etalona görə yenidən hesablama (SQL və fayl adına əsasən, heç bir müəllim məlumatını silmədən)
@@ -2601,7 +2917,7 @@
             startY: 0
         };
 
-        function openAdminImageModal(actualUrl, questionUrl, meyarUrl, title, meta, teacherScore, realScore, commentEncoded, realNoteEncoded, stage) {
+        function openAdminImageModal(actualUrl, questionUrl, meyarUrl, title, meta, teacherScore, realScore, commentEncoded, realNoteEncoded, stage, evalId, adminRating) {
             adminImgData.actual = actualUrl || '';
             adminImgData.question = questionUrl || '';
             adminImgData.meyar = meyarUrl || '';
@@ -2617,17 +2933,38 @@
             const comment = commentEncoded ? decodeURIComponent(commentEncoded) : '';
             const realNote = realNoteEncoded ? decodeURIComponent(realNoteEncoded) : '';
 
+            // Əgər cədvəldə sonradan bal və ya admin qiyməti dəyişdirilibsə, ən son dəyəri DOM-dan götürək
+            let liveScore = teacherScore;
+            let liveRating = adminRating || '';
+            if (evalId) {
+                const existingSelect = document.querySelector(`[data-eval-score-select="${evalId}"]`);
+                if (existingSelect) liveScore = existingSelect.value;
+                const existingGroup = document.querySelector(`[data-eval-rating-group="${evalId}"]`);
+                if (existingGroup) {
+                    const actBtn = existingGroup.querySelector('.btn-admin-rate.active');
+                    liveRating = actBtn ? (actBtn.getAttribute('data-rate') || '') : '';
+                }
+            }
+
             let detailsHtml = `
                 <div class="admin-img-scores-row">
-                    <div>
-                        <strong>Müəllimin Balı:</strong> 
-                        <span class="score-box marker">${teacherScore !== '' && teacherScore !== null && teacherScore !== 'undefined' ? teacherScore + ' bal' : 'Seçilməyib'}</span>
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <strong>Müəllimin Balı (Düzəliş):</strong> 
+                        ${evalId ? buildScoreEditHtml(evalId, liveScore) : `<span class="score-box marker">${liveScore !== '' && liveScore !== null && liveScore !== 'undefined' ? liveScore + ' bal' : 'Seçilməyib'}</span>`}
                     </div>
                     <div>
                         <strong>Excel Əsl Balı:</strong>
                         <span class="score-box real">${realScore !== '' && realScore !== null && realScore !== 'undefined' ? realScore + ' bal' : '-'}</span>
                     </div>
-                    ${(teacherScore !== '' && realScore !== '' && teacherScore !== 'undefined' && realScore !== 'undefined') ? (teacherScore === realScore ? '<span class="tag-correct">✓ Düzgündür (Eynidir)</span>' : '<span class="tag-wrong">✗ Fərqlidir</span>') : ''}
+                    <div ${evalId ? `data-eval-match="${evalId}"` : ''}>
+                        ${(liveScore !== '' && realScore !== '' && liveScore !== 'undefined' && realScore !== 'undefined') ? (String(liveScore) === String(realScore) ? '<span class="tag-correct">✓ Düzgündür (Eynidir)</span>' : `<span class="tag-wrong">✗ Fərqlidir (Əsl: ${realScore}, Daxil: ${liveScore || '0'})</span>`) : ''}
+                    </div>
+                    ${evalId ? `
+                        <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
+                            <strong>Admin Qiymətləndirməsi:</strong>
+                            ${buildAdminRatingHtml(evalId, liveRating)}
+                        </div>
+                    ` : ''}
                 </div>
                 <div class="admin-img-comments-row">
                     <div class="admin-comment-card">
