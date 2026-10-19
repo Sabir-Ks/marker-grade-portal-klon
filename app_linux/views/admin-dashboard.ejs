@@ -2688,6 +2688,15 @@
             const newTabBtn = document.getElementById('adminImgNewTabBtn');
 
             if (src) {
+                img.onerror = function() {
+                    try {
+                        const dec = decodeURI(src);
+                        if (dec !== src && img.src !== dec) {
+                            img.src = dec;
+                            return;
+                        }
+                    } catch (e) {}
+                };
                 img.src = src;
                 img.style.display = 'block';
                 if (newTabBtn) {

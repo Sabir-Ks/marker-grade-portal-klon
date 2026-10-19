@@ -815,10 +815,34 @@ function buildTaskFromFilename(file, urlPrefix, user) {
 
     const qIndex = (question === '58') ? 1 : (question === '59') ? 2 : (question === '60') ? 3 : (parseInt(question, 10) || 1);
 
-    const subjKey = String(sw ? sw.subj : (user ? (user.SUBJ || '9') : '9'));
+    // Fənnin təyini: 1. student_works, 2. Fayl adındakı parts[3] (məs. 12 - Kimya, 10 - Biologiya), 3. user.SUBJ
+    let resolvedSubj = sw ? sw.subj : null;
+    if (!resolvedSubj && parts.length >= 6 && parts[3] && !isNaN(Number(parts[3])) && CANONICAL_SUBJECT_IDS.includes(Number(parts[3]))) {
+        resolvedSubj = Number(parts[3]);
+    }
+    if (!resolvedSubj && userSubj) {
+        resolvedSubj = userSubj;
+    }
+    const subjKey = String(resolvedSubj || '9');
+
+    // Mərhələnin təyini
+    const stageVal = (sw && sw.stage) ? sw.stage : (urlPrefix && urlPrefix.includes('/2') ? 2 : 1);
+
+    // Diskdəki real fayl yolunu və şəkilləri təyin edirik
+    const imgInfo = resolveTaskImages(file, stageVal, subjKey);
+
+    let finalPath = '';
+    if (imgInfo.fileExistsOnDisk && imgInfo.actualImagePath) {
+        finalPath = imgInfo.actualImagePath;
+    } else if (sw && sw.image_path) {
+        finalPath = sw.image_path;
+    } else {
+        finalPath = `${urlPrefix}/${file}`;
+    }
+
     const cachedTask = examTasksMap[`${subjKey}_${exam}_${question}`];
-    let meyarImage = cachedTask && cachedTask.meyar_image ? cachedTask.meyar_image : null;
-    let questionImage = cachedTask && cachedTask.question_image ? cachedTask.question_image : null;
+    let meyarImage = cachedTask && cachedTask.meyar_image ? cachedTask.meyar_image : imgInfo.meyarImage;
+    let questionImage = cachedTask && cachedTask.question_image ? cachedTask.question_image : imgInfo.questionImage;
 
     if (!meyarImage) {
         const meyarFolder = path.join(__dirname, 'public', 'image_meyar', subjKey, String(exam));
@@ -831,10 +855,10 @@ function buildTaskFromFilename(file, urlPrefix, user) {
         questionImage = qFile ? `/public/image_question/${subjKey}/${exam}/${encodeURIComponent(qFile)}` : '/public/image_question/sual_Страница_1.jpg';
     }
 
-    const etalon = getTaskEtalon(file, subjKey, oldname, exam, question);
+    const etalon = getTaskEtalon(file, subjKey, oldname, exam, question, stageVal);
 
     return {
-        path: `${urlPrefix}/${file}`,
+        path: finalPath,
         file: file,
         oldname: oldname,
         exam: exam,
@@ -853,12 +877,18 @@ function resolveTaskImages(fileName, stage, subj = 9) {
         return { actualImagePath: '', fileExistsOnDisk: false, meyarImage: '', questionImage: '', exam: '214', question: '58', oldname: '' };
     }
 
-    const basename = path.parse(fileName).name;
+    let cleanFile = String(fileName).trim().split('/').pop().split('\\').pop();
+    try { cleanFile = decodeURIComponent(cleanFile); } catch (e) {}
+    if (!cleanFile) {
+        return { actualImagePath: '', fileExistsOnDisk: false, meyarImage: '', questionImage: '', exam: '214', question: '58', oldname: '' };
+    }
+
+    const basename = path.parse(cleanFile).name;
     const parts = basename.split('_');
 
-    const sw = findStudentWorkByFile(fileName, subj, stage);
+    const sw = findStudentWorkByFile(cleanFile, subj, stage);
 
-    let oldname = parts[0] || fileName;
+    let oldname = parts[0] || cleanFile;
     let exam = parts[1] || '214';
     let question = parts[2] || '58';
 
@@ -875,16 +905,51 @@ function resolveTaskImages(fileName, stage, subj = 9) {
 
     const qIndex = (question === '58') ? 1 : (question === '59') ? 2 : (question === '60') ? 3 : (parseInt(question, 10) || 1);
 
-    const st = stage ? String(stage) : '1';
-    const subjStr = String(sw ? sw.subj : (subj || '9'));
+    // Fənn identifikatorunu təyin edirik
+    let resolvedSubj = sw ? sw.subj : null;
+    if (!resolvedSubj && parts.length >= 6 && parts[3] && !isNaN(Number(parts[3])) && CANONICAL_SUBJECT_IDS.includes(Number(parts[3]))) {
+        resolvedSubj = Number(parts[3]);
+    }
+    if (!resolvedSubj) {
+        resolvedSubj = subj || 9;
+    }
+    const subjStr = String(resolvedSubj);
 
-    // 1. Yazı işi şəklinin diskdə faktiki mövcudluğunu yoxlayırıq
-    const candidates = [
-        { disk: path.join(__dirname, 'public', 'image_data', st, subjStr, fileName), url: `/public/image_data/${st}/${subjStr}/${encodeURIComponent(fileName)}` },
-        { disk: path.join(__dirname, 'public', 'image_data', st, fileName), url: `/public/image_data/${st}/${encodeURIComponent(fileName)}` },
-        { disk: path.join(__dirname, 'public', 'image_data', st === '1' ? '2' : '1', subjStr, fileName), url: `/public/image_data/${st === '1' ? '2' : '1'}/${subjStr}/${encodeURIComponent(fileName)}` },
-        { disk: path.join(__dirname, 'public', 'image_data', st === '1' ? '2' : '1', fileName), url: `/public/image_data/${st === '1' ? '2' : '1'}/${encodeURIComponent(fileName)}` }
-    ];
+    const st = stage ? String(stage) : (sw && sw.stage ? String(sw.stage) : '1');
+    const otherSt = st === '1' ? '2' : '1';
+
+    // 1. Yazı işi şəklinin diskdə faktiki mövcudluğunu yoxlayırıq (namizəd yollar)
+    const candidates = [];
+
+    // Prioritet 1: SQL student_works cədvəlində qeyd olunan image_path (əgər varsa)
+    if (sw && sw.image_path) {
+        const cleanImgPath = sw.image_path.replace(/^\//, '');
+        candidates.push({ disk: path.join(__dirname, cleanImgPath), url: sw.image_path });
+        try {
+            const decPath = decodeURIComponent(cleanImgPath);
+            if (decPath !== cleanImgPath) {
+                candidates.push({ disk: path.join(__dirname, decPath), url: sw.image_path });
+            }
+        } catch (e) {}
+    }
+
+    // Prioritet 2: Fənn və mərhələ qovluğu üzrə standart yollar
+    candidates.push(
+        { disk: path.join(__dirname, 'public', 'image_data', st, subjStr, cleanFile), url: `/public/image_data/${st}/${subjStr}/${encodeURIComponent(cleanFile)}` },
+        { disk: path.join(__dirname, 'public', 'image_data', st, cleanFile), url: `/public/image_data/${st}/${encodeURIComponent(cleanFile)}` },
+        { disk: path.join(__dirname, 'public', 'image_data', otherSt, subjStr, cleanFile), url: `/public/image_data/${otherSt}/${subjStr}/${encodeURIComponent(cleanFile)}` },
+        { disk: path.join(__dirname, 'public', 'image_data', otherSt, cleanFile), url: `/public/image_data/${otherSt}/${encodeURIComponent(cleanFile)}` }
+    );
+
+    // Prioritet 3: Digər fənn qovluqlarında yoxlama (əgər fayl başqa fənnə aiddirsə)
+    for (const testStage of [st, otherSt]) {
+        for (const testSubj of CANONICAL_SUBJECT_IDS) {
+            candidates.push({
+                disk: path.join(__dirname, 'public', 'image_data', String(testStage), String(testSubj), cleanFile),
+                url: `/public/image_data/${testStage}/${testSubj}/${encodeURIComponent(cleanFile)}`
+            });
+        }
+    }
 
     let actualImagePath = '';
     let fileExistsOnDisk = false;
@@ -897,7 +962,7 @@ function resolveTaskImages(fileName, stage, subj = 9) {
     }
 
     if (!actualImagePath) {
-        actualImagePath = `/public/image_data/${st}/${subjStr}/${encodeURIComponent(fileName)}`;
+        actualImagePath = `/public/image_data/${st}/${subjStr}/${encodeURIComponent(cleanFile)}`;
     }
 
     // 2. Meyar və sual şəkillərini təyin edirik
@@ -1158,19 +1223,34 @@ app.get('/exam', async (request, response) => {
 
         // Əgər qaralamada artıq bu istifadəçiyə təyin edilmiş tapşırıqlar varsa, onları bərpa edirik (çıxıb-girəndə suallar dəyişməsin!)
         if (draftData && draftData.tasks && Array.isArray(draftData.tasks) && draftData.tasks.length > 0) {
-            tasks = draftData.tasks;
-            if (part === 2) {
-                // 2-ci Hissədə (1.2 və 2.2) etalon bal və rəylərinin həmişə student_works / encoder.xlsx-dən ən son halı ilə görünməsini təmin edirik
-                tasks = tasks.map(t => {
-                    const taskAid = String(t.oldname || t.aid || (t.file ? t.file.split('_')[0] : ''));
-                    const enc = getTaskEtalon(t.file, user.SUBJ || 9, taskAid, t.exam, t.question, stage);
-                    return {
-                        ...t,
-                        encoderNote: (enc.note !== undefined && enc.note !== null && enc.note !== '') ? enc.note : (t.encoderNote || ''),
-                        encoderResult: (enc.result !== undefined && enc.result !== null && enc.result !== '') ? formatScoreValue(enc.result) : formatScoreValue(t.encoderResult || '')
-                    };
-                });
-            }
+            tasks = draftData.tasks.map(t => {
+                const fileName = t.file || (t.path ? t.path.split('/').pop() : '');
+                const taskAid = String(t.oldname || t.aid || (fileName ? fileName.split('_')[0] : ''));
+                const sw = findStudentWorkByFile(fileName, user.SUBJ, stage);
+                const resolved = resolveTaskImages(fileName, stage, sw ? sw.subj : (user.SUBJ || 9));
+                const realPath = (resolved.fileExistsOnDisk && resolved.actualImagePath) 
+                    ? resolved.actualImagePath 
+                    : ((sw && sw.image_path) ? sw.image_path : t.path);
+
+                let encoderNote = t.encoderNote || '';
+                let encoderResult = t.encoderResult || '';
+
+                if (part === 2) {
+                    const enc = getTaskEtalon(fileName, user.SUBJ || 9, taskAid, t.exam, t.question, stage);
+                    encoderNote = (enc.note !== undefined && enc.note !== null && enc.note !== '') ? enc.note : (t.encoderNote || '');
+                    encoderResult = (enc.result !== undefined && enc.result !== null && enc.result !== '') ? formatScoreValue(enc.result) : formatScoreValue(t.encoderResult || '');
+                }
+
+                return {
+                    ...t,
+                    file: fileName || t.file,
+                    path: realPath || t.path,
+                    meyarImage: resolved.meyarImage || t.meyarImage,
+                    questionImage: resolved.questionImage || t.questionImage,
+                    encoderNote,
+                    encoderResult
+                };
+            });
             request.session.activeTasks = { stage, part, tasks };
         }
 

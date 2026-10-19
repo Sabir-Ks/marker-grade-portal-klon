@@ -1146,7 +1146,8 @@ function renderTmWorksTable() {
     }
 
     tbody.innerHTML = filtered.map(w => {
-        const imgUrl = w.image_path || `/public/image_data/${w.stage}/${w.subj}/${w.file_name}`;
+        const rawUrl = w.image_path || `/public/image_data/${w.stage}/${w.subj}/${encodeURIComponent(w.file_name)}`;
+        const imgUrl = encodeURI(rawUrl);
         const stageBadge = (w.stage === 1)
             ? `<span class="tm-stage-badge-1">1-ci Hissə</span>`
             : `<span class="tm-stage-badge-2">2-ci Hissə</span>`;
@@ -1567,7 +1568,20 @@ function fileToBase64(file) {
 }
 
 function openTmLightbox(imgSrc, title) {
-    document.getElementById('tmLightboxImg').src = imgSrc;
+    const img = document.getElementById('tmLightboxImg');
+    if (img) {
+        img.onerror = function() {
+            try {
+                const dec = decodeURI(imgSrc);
+                if (dec !== imgSrc && img.src !== dec) {
+                    img.src = dec;
+                    return;
+                }
+            } catch (e) {}
+            console.warn('Şəkil yüklənmədi:', imgSrc);
+        };
+        img.src = imgSrc;
+    }
     document.getElementById('tmLightboxTitle').textContent = title || 'Şəkil';
     document.getElementById('tmImageLightbox').style.display = 'flex';
 }

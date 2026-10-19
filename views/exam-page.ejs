@@ -1247,6 +1247,15 @@
         }
 
         if (imgElement) {
+            imgElement.onerror = function() {
+                try {
+                    const dec = decodeURI(targetSrc);
+                    if (dec !== targetSrc && imgElement.src !== dec) {
+                        imgElement.src = dec;
+                        return;
+                    }
+                } catch(e) {}
+            };
             imgElement.src = targetSrc;
         }
         if (currentImageLabel) {
