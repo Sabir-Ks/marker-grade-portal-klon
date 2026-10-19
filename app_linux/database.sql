@@ -18,8 +18,6 @@ CREATE TABLE IF NOT EXISTS `markers14` (
   PRIMARY KEY (`FIN`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DELETE FROM `markers14` WHERE `SUBJ` != 9 OR `SUBJ` IS NULL;
-
 INSERT IGNORE INTO `markers14` (`FIN`, `SAA`, `SUBJ`, `STATE`) VALUES
 ('5RTH1B1', 'HÜSEYNLİ NƏRMİN RÜSTƏM', 2, 1),
 ('281Q2W5', 'HEYDƏRLİ ÜLKƏR ADİL', 2, 1),
@@ -1934,18 +1932,29 @@ INSERT INTO student_works (task_id, subj, exam, task_number, stage, pupil_code, 
 (22, 10, '2', '30', 1, '898169', '898169_1_4_10_C_30.jpg_1C.jpg', '/public/image_data/1/10/898169_1_4_10_C_30.jpg_1C.jpg', 1.00, 'Yazı işində canlıların cinsiyyəti təyin edilərək, başlanğıc hüceyrə sayı və bölünməyə məruz qalan hüceyrə sayları (6 hüceyrə) izahlar verilərək düzgün əsaslandırılmışdır, lakin hüceyrələrdəki X cinsi xromosomlarının sayının cəmi yanlış tapılmışdır. İş meyarın B bəndinə əsasən (A və C atlarının müvafiq olaraq cinsiyyəti, başlanğıc hüceyrə sayı və bölünməyə məruz qalan hüceyrə sayları (6 hüceyrə) izahlar verilərək düzgün əsaslandırılmışdır, lakin atların bölünməyə məruz qalan hüceyrələrinin X cinsi xromosomlarının sayının cəmi səhv hesablanıb;) 1 balla qiymətləndirilib.'),
 (22, 10, '2', '30', 1, '927379', '927379_1_4_10_A_30.jpg_1B.jpg', '/public/image_data/1/10/927379_1_4_10_A_30.jpg_1B.jpg', 1.00, 'Yazı işində canlıların cinsiyyəti təyin edilərək, başlanğıc hüceyrə sayı və bölünməyə məruz qalan hüceyrə sayları (6 hüceyrə) izahlar verilərək düzgün əsaslandırılmışdır, lakin hüceyrələrdəki X cinsi xromosomlarının sayının cəmi yanlış tapılmışdır. İş meyarın B bəndinə əsasən (A və C atlarının müvafiq olaraq cinsiyyəti, başlanğıc hüceyrə sayı və bölünməyə məruz qalan hüceyrə sayları (6 hüceyrə) izahlar verilərək düzgün əsaslandırılmışdır, lakin atların bölünməyə məruz qalan hüceyrələrinin X cinsi xromosomlarının sayının cəmi səhv hesablanıb;) 1 balla qiymətləndirilib.');
 
--- Eyni yoxlama işinin təkrar düşməsinin qarşısını al (Coğrafiya SUBJ=9 toxunulmaz qalır)
+-- Mövcud yoxlama işlərinin etalon bal və rəylərini fayl adına görə yenilə
+UPDATE student_works sw_old
+INNER JOIN student_works sw_new
+  ON sw_old.id < sw_new.id
+ AND sw_old.subj = sw_new.subj
+ AND sw_old.stage = sw_new.stage
+ AND sw_old.file_name = sw_new.file_name
+SET sw_old.real_score = COALESCE(sw_new.real_score, sw_old.real_score),
+    sw_old.etalon_note = COALESCE(sw_new.etalon_note, sw_old.etalon_note),
+    sw_old.exam = sw_new.exam,
+    sw_old.task_number = sw_new.task_number,
+    sw_old.pupil_code = sw_new.pupil_code;
+
+-- Eyni yoxlama işinin təkrar düşməsinin qarşısını al (heç bir fənnin unikal tapşırığı silinmir)
 DELETE sw1 FROM student_works sw1
 INNER JOIN student_works sw2
 WHERE sw1.id > sw2.id
-  AND sw1.subj IN (10, 12)
   AND sw1.subj = sw2.subj
   AND sw1.stage = sw2.stage
   AND sw1.file_name = sw2.file_name;
 
--- Kimya (12) və Biologiya (10) yoxlama işlərinin task_id sütununu exam_tasks cədvəli ilə dəqiq əlaqələndir
+-- Yoxlama işlərinin task_id sütununu exam_tasks cədvəli ilə dəqiq əlaqələndir
 UPDATE student_works sw
 INNER JOIN exam_tasks et ON sw.subj = et.subj AND sw.exam = et.exam AND sw.task_number = et.task_number
-SET sw.task_id = et.id
-WHERE sw.subj IN (10, 12);
+SET sw.task_id = et.id;
 

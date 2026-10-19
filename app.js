@@ -213,60 +213,106 @@ async function initDatabase() {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
 
-        // database.sql faylından yeni müəllimləri, tapşırıqları və yoxlama işlərini avtomatik və təhlükəsiz sinxronizasiya et
-        // Mövcud Coğrafiya (SUBJ=9) müəllimlərinə və imtahan nəticələrinə (exam_sessions, exam_evaluations, exam_drafts) toxunulmur
-        const sqlFileCandidates = [
-            path.join(__dirname, 'database.sql'),
-            path.join(__dirname, 'app_linux', 'database.sql')
-        ];
-        const sqlFilePath = sqlFileCandidates.find(p => fsSync.existsSync(p));
-        if (sqlFilePath) {
-            try {
-                const rawSql = fsSync.readFileSync(sqlFilePath, 'utf8');
-                const statements = rawSql
-                    .split(/;\s*\r?\n/)
-                    .map(s => s.replace(/^\s*(--.*?\r?\n)+/gm, '').trim())
-                    .filter(s => s.length > 0 && !/^(CREATE\s+DATABASE|USE\s+)/i.test(s));
-
-                const [chemCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 12');
-                const [bioCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 10');
-                const [infoMarkerRows] = await db.query('SELECT COUNT(*) AS cnt FROM markers14 WHERE SUBJ = 19');
-                const hasChemWorks = (chemCountRows[0]?.cnt || 0) >= 124;
-                const hasBioWorks = (bioCountRows[0]?.cnt || 0) >= 110;
-                const hasHtmlTreningMarkers = (infoMarkerRows[0]?.cnt || 0) >= 31;
-
-                for (const stmt of statements) {
-                    // Əgər HTML_TRENİNG markerləri artıq yüklənibsə, növbəti restartlarda əl ilə əlavə edilən markerləri silmə
-                    if (hasHtmlTreningMarkers && /^DELETE\s+FROM\s+`?markers14`?/i.test(stmt)) {
-                        continue;
-                    }
-                    // Əgər Kimya və ya Biologiya işləri artıq bazada tamdırsa, təkrar INSERT etmə
-                    if (hasChemWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(8, 12, '1'")) {
-                        continue;
-                    }
-                    if (hasBioWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(18, 10, '1'")) {
-                        continue;
-                    }
-                    try {
-                        await db.query(stmt);
-                    } catch (stmtErr) {
-                        console.error('SQL ifadə xətası:', stmtErr.message);
-                    }
-                }
-                console.log('database.sql sinxronizasiyası uğurla tamamlandı (Coğrafiya məlumatları qorundu).');
-            } catch (syncErr) {
-                console.error('database.sql avtomatik sinxronizasiya xətası:', syncErr.message);
-            }
-        }
+        await syncDatabaseSqlSafely(false);
 
         console.log('MySQL cədvəlləri hazırdır.');
         await refreshExamTasksMap();
         await refreshStudentWorksMap();
+        // Server işə düşəndə mövcud qiymətləndirmələrin etalonlarını fayl adına görə SQL ilə sinxronlaşdır
+        await recalculateAllEvaluationsByEtalon(null, false);
     } catch (err) {
         console.error('Verilənlər bazası inisializasiya xətası:', err);
     }
 }
 initDatabase();
+
+// Bal dəyərlərini vahid formata salan köməkçi funksiya (məs: "2.00" -> "2", "0.00" -> "0")
+function formatScoreValue(val) {
+    if (val === null || val === undefined) return '';
+    const str = String(val).trim();
+    if (str === '') return '';
+    const num = Number(str.replace(',', '.'));
+    if (!isNaN(num)) return String(num);
+    return str;
+}
+
+// database.sql faylından heç bir mövcud müəllimi və ya digər fənn tapşırığını silmədən təhlükəsiz sinxronizasiya
+async function syncDatabaseSqlSafely(forceSyncWorks = false) {
+    const sqlFileCandidates = [
+        path.join(__dirname, 'database.sql'),
+        path.join(__dirname, 'app_linux', 'database.sql')
+    ];
+    const sqlFilePath = sqlFileCandidates.find(p => fsSync.existsSync(p));
+    if (sqlFilePath) {
+        try {
+            const rawSql = fsSync.readFileSync(sqlFilePath, 'utf8');
+            const statements = rawSql
+                .split(/;\s*\r?\n/)
+                .map(s => s.replace(/^\s*(--.*?\r?\n)+/gm, '').trim())
+                .filter(s => s.length > 0 && !/^(CREATE\s+DATABASE|USE\s+)/i.test(s));
+
+            const [chemCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 12');
+            const [bioCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 10');
+            const hasChemWorks = !forceSyncWorks && (chemCountRows[0]?.cnt || 0) >= 124;
+            const hasBioWorks = !forceSyncWorks && (bioCountRows[0]?.cnt || 0) >= 110;
+
+            for (const stmt of statements) {
+                // Heç bir halda markers14 cədvəlindən müəllimləri silmə (Linux-da işləmiş müəllimlər qorunsun)
+                if (/^DELETE\s+FROM\s+`?markers14`?/i.test(stmt)) {
+                    continue;
+                }
+                if (hasChemWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(8, 12, '1'")) {
+                    continue;
+                }
+                if (hasBioWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(18, 10, '1'")) {
+                    continue;
+                }
+                try {
+                    await db.query(stmt);
+                } catch (stmtErr) {
+                    console.error('SQL ifadə xətası:', stmtErr.message);
+                }
+            }
+        } catch (syncErr) {
+            console.error('database.sql avtomatik sinxronizasiya xətası:', syncErr.message);
+        }
+    }
+
+    // Əgər Linux-da əvvəllər imtahan işləmiş (exam_sessions / exam_evaluations) hər hansı müəllim markers14-də yoxdursa, onu bərpa et
+    try {
+        const [missingMarkers] = await db.query(`
+            SELECT es.marker_fin, MAX(es.marker_saa) AS marker_saa
+            FROM exam_sessions es
+            LEFT JOIN markers14 m ON es.marker_fin = m.FIN
+            WHERE m.FIN IS NULL AND es.marker_fin IS NOT NULL AND es.marker_fin != ''
+            GROUP BY es.marker_fin
+        `);
+        for (const mm of missingMarkers) {
+            let inferredSubj = 9;
+            const [evalFiles] = await db.query(
+                'SELECT file_name FROM exam_evaluations WHERE marker_fin = ? LIMIT 5',
+                [mm.marker_fin]
+            );
+            for (const ef of evalFiles) {
+                if (!ef.file_name) continue;
+                const [swMatch] = await db.query(
+                    'SELECT subj FROM student_works WHERE file_name = ? LIMIT 1',
+                    [ef.file_name]
+                );
+                if (swMatch.length > 0 && swMatch[0].subj) {
+                    inferredSubj = swMatch[0].subj;
+                    break;
+                }
+            }
+            await db.query(
+                'INSERT IGNORE INTO markers14 (FIN, SAA, SUBJ, STATE) VALUES (?, ?, ?, 1)',
+                [mm.marker_fin, mm.marker_saa || mm.marker_fin, inferredSubj]
+            );
+        }
+    } catch (restoreErr) {
+        console.warn('İşləmiş markerlərin bərpası zamanı xəbərdarlıq:', restoreErr.message);
+    }
+}
 
 // In-memory exam_tasks map
 let examTasksMap = {};
@@ -283,21 +329,74 @@ async function refreshExamTasksMap() {
     }
 }
 
-// In-memory student_works map
+// In-memory student_works map (fayl adına görə 100% dəqiq axtarış üçün)
 let studentWorksMap = {};
+let studentWorksCount = 0;
 async function refreshStudentWorksMap() {
     try {
         const [rows] = await db.query('SELECT * FROM student_works');
+        studentWorksCount = rows.length;
         const map = {};
         for (const r of rows) {
-            map[r.file_name] = r;
-            const bname = path.parse(r.file_name).name;
+            const fname = String(r.file_name || '').trim();
+            if (!fname) continue;
+            const bname = path.parse(fname).name;
+            const lowerFname = fname.toLowerCase();
+            const lowerBname = bname.toLowerCase();
+
+            if (r.stage && r.subj) {
+                map[`${r.stage}_${r.subj}__${fname}`] = r;
+                map[`${r.stage}_${r.subj}__${lowerFname}`] = r;
+                map[`${r.stage}_${r.subj}__${bname}`] = r;
+                map[`${r.stage}_${r.subj}__${lowerBname}`] = r;
+            }
+            if (r.subj) {
+                map[`${r.subj}__${fname}`] = r;
+                map[`${r.subj}__${lowerFname}`] = r;
+                map[`${r.subj}__${bname}`] = r;
+                map[`${r.subj}__${lowerBname}`] = r;
+            }
+            map[fname] = r;
+            map[lowerFname] = r;
             map[bname] = r;
+            map[lowerBname] = r;
         }
         studentWorksMap = map;
     } catch (e) {
         studentWorksMap = {};
+        studentWorksCount = 0;
     }
+}
+
+// Fayl adına görə SQL student_works cədvəlindən tapşırığı tapan köməkçi funksiya
+function findStudentWorkByFile(fileName, subj, stage) {
+    if (!fileName || !studentWorksMap) return null;
+    let cleanFile = String(fileName).trim().split('/').pop().split('\\').pop();
+    try { cleanFile = decodeURIComponent(cleanFile); } catch (e) {}
+    if (!cleanFile) return null;
+    const bname = path.parse(cleanFile).name;
+    const lowerFile = cleanFile.toLowerCase();
+    const lowerBname = bname.toLowerCase();
+
+    if (stage && subj) {
+        const byStageSubj = studentWorksMap[`${stage}_${subj}__${cleanFile}`]
+            || studentWorksMap[`${stage}_${subj}__${lowerFile}`]
+            || studentWorksMap[`${stage}_${subj}__${bname}`]
+            || studentWorksMap[`${stage}_${subj}__${lowerBname}`];
+        if (byStageSubj) return byStageSubj;
+    }
+    if (subj) {
+        const bySubj = studentWorksMap[`${subj}__${cleanFile}`]
+            || studentWorksMap[`${subj}__${lowerFile}`]
+            || studentWorksMap[`${subj}__${bname}`]
+            || studentWorksMap[`${subj}__${lowerBname}`];
+        if (bySubj) return bySubj;
+    }
+    return studentWorksMap[cleanFile]
+        || studentWorksMap[lowerFile]
+        || studentWorksMap[bname]
+        || studentWorksMap[lowerBname]
+        || null;
 }
 
 // Yoxlama işlərinin encoder.xlsx və encoderNotesCache ilə sinxronizasiyası
@@ -381,7 +480,7 @@ function syncWorkWithEncoderExcel(action, work) {
                 pupilcode: aid,
                 subj: work.subj,
                 esasSual: work.task_number,
-                result: (work.real_score !== undefined && work.real_score !== null) ? String(work.real_score) : '',
+                result: (work.real_score !== undefined && work.real_score !== null) ? formatScoreValue(work.real_score) : '',
                 note: (work.stage === 1 && work.etalon_note) ? String(work.etalon_note).trim() : ''
             };
             encoderNotesCache[aid] = entry;
@@ -420,7 +519,7 @@ function getEncoderNotes() {
                         pupilcode: row[1],
                         subj: row[2],
                         esasSual: row[3],
-                        result: (row[4] !== undefined && row[4] !== null) ? String(row[4]) : '',
+                        result: (row[4] !== undefined && row[4] !== null) ? formatScoreValue(row[4]) : '',
                         note: (row[5] !== undefined && row[5] !== null) ? String(row[5]).trim() : ''
                     };
                     notes[aid] = entry;
@@ -443,40 +542,186 @@ function getEncoderNotes() {
 }
 getEncoderNotes();
 
-// Eyni AID bir neçə tapşırıqda/fənndə olsa belə, hər tapşırığın etalon bal və rəyini unikal fayl adı və ya fənn/sual üzrə 100% dəqiq təyin edən funksiya
-function getTaskEtalon(fileName, subj, aid, exam, question) {
-    // 1. Ən dəqiq mənbə: student_works cədvəli (hər bir unikal şəkil faylına birbaşa aid olan bal və rəy)
-    if (fileName && studentWorksMap) {
-        const sw = studentWorksMap[fileName] || studentWorksMap[path.parse(fileName).name];
-        if (sw && sw.real_score !== null && sw.real_score !== undefined && sw.real_score !== '') {
+// Eyni AID bir neçə tapşırıqda/fənndə olsa belə, hər tapşırığın etalon bal və rəyini unikal fayl adı üzrə SQL student_works cədvəlindən 100% dəqiq təyin edən funksiya
+function getTaskEtalon(fileName, subj, aid, exam, question, stage) {
+    // 1. Ən dəqiq mənbə: SQL student_works cədvəli (fayl adına görə birbaşa axtarış)
+    if (fileName) {
+        const sw = findStudentWorkByFile(fileName, subj, stage);
+        if (sw && sw.real_score !== null && sw.real_score !== undefined && String(sw.real_score).trim() !== '') {
             return {
-                result: String(sw.real_score),
-                note: sw.etalon_note || ''
+                result: formatScoreValue(sw.real_score),
+                note: sw.etalon_note ? String(sw.etalon_note).trim() : '',
+                subj: sw.subj,
+                exam: sw.exam,
+                question: sw.task_number,
+                aid: sw.pupil_code
             };
         }
     }
 
-    // 2. İkinci mənbə: encoder.xlsx (fənn, sual nömrəsi və ya imtahan prefiksi ilə dəqiq axtarış)
+    // 2. İkinci mənbə: encoder.xlsx (yalnız SQL student_works-də olmayan köhnə tapşırıqlar üçün)
     const encoderNotes = getEncoderNotes();
-    const cleanAid = String(aid || (fileName ? fileName.split('_')[0] : '')).trim();
+    const cleanAid = String(aid || (fileName ? path.parse(String(fileName).split('/').pop()).name.split('_')[0] : '')).trim();
     const cleanSubj = subj ? String(subj) : '';
     const cleanExam = exam ? String(exam) : '';
     const cleanQ = question ? String(question) : '';
 
+    let entry = null;
     if (cleanSubj && cleanQ && cleanAid && encoderNotes[`${cleanSubj}_${cleanQ}_${cleanAid}`]) {
-        return encoderNotes[`${cleanSubj}_${cleanQ}_${cleanAid}`];
+        entry = encoderNotes[`${cleanSubj}_${cleanQ}_${cleanAid}`];
+    } else if (cleanExam && cleanAid && encoderNotes[`${cleanExam}_${cleanAid}`]) {
+        entry = encoderNotes[`${cleanExam}_${cleanAid}`];
+    } else if (cleanSubj && cleanAid && encoderNotes[`${cleanSubj}_${cleanAid}`]) {
+        entry = encoderNotes[`${cleanSubj}_${cleanAid}`];
+    } else if (cleanAid && encoderNotes[cleanAid]) {
+        entry = encoderNotes[cleanAid];
     }
-    if (cleanExam && cleanAid && encoderNotes[`${cleanExam}_${cleanAid}`]) {
-        return encoderNotes[`${cleanExam}_${cleanAid}`];
-    }
-    if (cleanSubj && cleanAid && encoderNotes[`${cleanSubj}_${cleanAid}`]) {
-        return encoderNotes[`${cleanSubj}_${cleanAid}`];
-    }
-    if (cleanAid && encoderNotes[cleanAid]) {
-        return encoderNotes[cleanAid];
+
+    if (entry) {
+        return {
+            ...entry,
+            result: formatScoreValue(entry.result),
+            note: entry.note ? String(entry.note).trim() : ''
+        };
     }
 
     return { result: '', note: '' };
+}
+
+// Bütün mövcud qiymətləndirmələri (exam_evaluations) və qaralamaları (exam_drafts) SQL student_works cədvəlinə əsasən FAYL ADINA GÖRƏ yenidən hesablayan funksiya
+async function recalculateAllEvaluationsByEtalon(allowedSubjs = null, syncSqlFile = true) {
+    if (syncSqlFile) {
+        await syncDatabaseSqlSafely(true);
+    }
+    await refreshExamTasksMap();
+    await refreshStudentWorksMap();
+    encoderNotesCache = null;
+    getEncoderNotes();
+
+    const [teachers] = await db.query('SELECT FIN, SAA, SUBJ FROM markers14');
+    const teacherMap = {};
+    for (const t of teachers) {
+        teacherMap[t.FIN] = t;
+    }
+
+    const [allEvals] = await db.query('SELECT * FROM exam_evaluations');
+    let checkedCount = 0;
+    let matchedByFileCount = 0;
+    let updatedEvaluationsCount = 0;
+
+    for (const ev of allEvals) {
+        const teacherSubj = teacherMap[ev.marker_fin] ? Number(teacherMap[ev.marker_fin].SUBJ) : null;
+        if (allowedSubjs && Array.isArray(allowedSubjs) && allowedSubjs.length > 0) {
+            const swCheck = findStudentWorkByFile(ev.file_name, teacherSubj, ev.stage);
+            const effectiveSubj = swCheck ? Number(swCheck.subj) : teacherSubj;
+            if (effectiveSubj && !allowedSubjs.includes(effectiveSubj)) {
+                continue;
+            }
+        }
+
+        checkedCount++;
+        const sw = findStudentWorkByFile(ev.file_name, teacherSubj, ev.stage);
+        let newResult = '';
+        let newNote = '';
+        let newExam = ev.exam || '';
+        let newQuestion = ev.question || '';
+        let newAid = ev.aid || (ev.file_name ? path.parse(String(ev.file_name).split('/').pop()).name.split('_')[0] : '');
+
+        if (sw) {
+            matchedByFileCount++;
+            newResult = (sw.real_score !== null && sw.real_score !== undefined && String(sw.real_score).trim() !== '')
+                ? formatScoreValue(sw.real_score)
+                : '';
+            newNote = sw.etalon_note ? String(sw.etalon_note).trim() : '';
+            if (sw.exam) newExam = String(sw.exam);
+            if (sw.task_number) newQuestion = String(sw.task_number);
+            if (sw.pupil_code) newAid = String(sw.pupil_code);
+        } else {
+            const enc = getTaskEtalon(ev.file_name, teacherSubj || 9, newAid, newExam, newQuestion, ev.stage);
+            newResult = formatScoreValue(enc.result);
+            newNote = enc.note ? String(enc.note).trim() : '';
+        }
+
+        const curResult = formatScoreValue(ev.encoder_result);
+        const curNote = ev.encoder_note ? String(ev.encoder_note).trim() : '';
+
+        if (
+            curResult !== newResult ||
+            String(ev.encoder_result || '') !== newResult ||
+            curNote !== newNote ||
+            String(ev.exam || '') !== newExam ||
+            String(ev.question || '') !== newQuestion ||
+            String(ev.aid || '') !== newAid
+        ) {
+            await db.query(
+                `UPDATE exam_evaluations
+                 SET encoder_result = ?, encoder_note = ?, exam = ?, question = ?, aid = ?
+                 WHERE id = ?`,
+                [newResult !== '' ? newResult : null, newNote !== '' ? newNote : null, newExam, newQuestion, newAid, ev.id]
+            );
+            updatedEvaluationsCount++;
+        }
+    }
+
+    // Aktiv qaralamaları (exam_drafts) da fayl adına görə SQL etalonları ilə yeniləyirik
+    let updatedDraftsCount = 0;
+    try {
+        const [drafts] = await db.query('SELECT id, marker_fin, stage, part, draft_data FROM exam_drafts');
+        for (const draft of drafts) {
+            const teacherSubj = teacherMap[draft.marker_fin] ? Number(teacherMap[draft.marker_fin].SUBJ) : null;
+            if (allowedSubjs && Array.isArray(allowedSubjs) && allowedSubjs.length > 0 && teacherSubj && !allowedSubjs.includes(teacherSubj)) {
+                continue;
+            }
+            let draftData = draft.draft_data;
+            if (typeof draftData === 'string') {
+                try { draftData = JSON.parse(draftData); } catch (e) {}
+            }
+            if (draftData && Array.isArray(draftData.tasks)) {
+                let modified = false;
+                for (const t of draftData.tasks) {
+                    const fileName = t.file || (t.path ? t.path.split('/').pop() : '');
+                    if (!fileName) continue;
+                    const sw = findStudentWorkByFile(fileName, teacherSubj, draft.stage);
+                    const enc = getTaskEtalon(
+                        fileName,
+                        sw ? sw.subj : (teacherSubj || 9),
+                        sw ? sw.pupil_code : (t.oldname || t.aid),
+                        sw ? sw.exam : t.exam,
+                        sw ? sw.task_number : t.question,
+                        draft.stage
+                    );
+                    const newRes = formatScoreValue(enc.result);
+                    const newN = enc.note || '';
+                    if (t.realScore !== newRes || t.encoderResult !== newRes || t.etalonNote !== newN || t.encoderNote !== newN) {
+                        t.realScore = newRes;
+                        t.encoderResult = newRes;
+                        t.etalonNote = newN;
+                        t.encoderNote = newN;
+                        modified = true;
+                    }
+                    if (sw) {
+                        if (sw.exam && String(t.exam) !== String(sw.exam)) { t.exam = String(sw.exam); modified = true; }
+                        if (sw.task_number && String(t.question) !== String(sw.task_number)) { t.question = String(sw.task_number); modified = true; }
+                        if (sw.pupil_code && String(t.oldname) !== String(sw.pupil_code)) { t.oldname = String(sw.pupil_code); modified = true; }
+                    }
+                }
+                if (modified) {
+                    await db.query('UPDATE exam_drafts SET draft_data = ? WHERE id = ?', [JSON.stringify(draftData), draft.id]);
+                    updatedDraftsCount++;
+                }
+            }
+        }
+    } catch (dErr) {
+        console.warn('Qaralamaların etalon yenilənməsi xəbərdarlığı:', dErr.message);
+    }
+
+    return {
+        sqlWorksCount: studentWorksCount,
+        totalEvaluationsChecked: checkedCount,
+        matchedByFileCount,
+        updatedEvaluationsCount,
+        updatedDraftsCount
+    };
 }
 
 // Diskdə mövcud olan bütün faktiki şəkil fayllarını (AID üzrə) xəritələndirən funksiya
@@ -550,7 +795,8 @@ function buildTaskFromFilename(file, urlPrefix, user) {
     const basename = path.parse(file).name;
     const parts = basename.split('_');
 
-    const sw = studentWorksMap[file] || studentWorksMap[basename] || null;
+    const userSubj = user ? (user.SUBJ || '9') : null;
+    const sw = findStudentWorkByFile(file, userSubj, null);
 
     let oldname = parts[0];
     let exam = parts[1] || '214';
@@ -610,7 +856,7 @@ function resolveTaskImages(fileName, stage, subj = 9) {
     const basename = path.parse(fileName).name;
     const parts = basename.split('_');
 
-    const sw = studentWorksMap[fileName] || studentWorksMap[basename] || null;
+    const sw = findStudentWorkByFile(fileName, subj, stage);
 
     let oldname = parts[0] || fileName;
     let exam = parts[1] || '214';
@@ -914,14 +1160,14 @@ app.get('/exam', async (request, response) => {
         if (draftData && draftData.tasks && Array.isArray(draftData.tasks) && draftData.tasks.length > 0) {
             tasks = draftData.tasks;
             if (part === 2) {
-                // 2-ci Hissədə (1.2 və 2.2) etalon bal və rəylərinin həmişə encoder.xlsx / student_works-dən ən son halı ilə görünməsini təmin edirik
+                // 2-ci Hissədə (1.2 və 2.2) etalon bal və rəylərinin həmişə student_works / encoder.xlsx-dən ən son halı ilə görünməsini təmin edirik
                 tasks = tasks.map(t => {
                     const taskAid = String(t.oldname || t.aid || (t.file ? t.file.split('_')[0] : ''));
-                    const enc = getTaskEtalon(t.file, user.SUBJ || 9, taskAid, t.exam, t.question);
+                    const enc = getTaskEtalon(t.file, user.SUBJ || 9, taskAid, t.exam, t.question, stage);
                     return {
                         ...t,
                         encoderNote: (enc.note !== undefined && enc.note !== null && enc.note !== '') ? enc.note : (t.encoderNote || ''),
-                        encoderResult: (enc.result !== undefined && enc.result !== null && enc.result !== '') ? String(enc.result) : (t.encoderResult || '')
+                        encoderResult: (enc.result !== undefined && enc.result !== null && enc.result !== '') ? formatScoreValue(enc.result) : formatScoreValue(t.encoderResult || '')
                     };
                 });
             }
@@ -985,7 +1231,7 @@ app.get('/exam', async (request, response) => {
 
             tasks = evals.map(row => {
                 const baseTask = buildTaskFromFilename(row.file_name, urlPrefix, user);
-                const enc = getTaskEtalon(row.file_name, user.SUBJ || 9, row.aid, row.exam, row.question);
+                const enc = getTaskEtalon(row.file_name, user.SUBJ || 9, row.aid, row.exam, row.question, 1);
                 return {
                     ...baseTask,
                     initialScore: row.score || '',
@@ -1055,7 +1301,7 @@ app.get('/exam', async (request, response) => {
 
             tasks = evals.map(row => {
                 const baseTask = buildTaskFromFilename(row.file_name, urlPrefix, user);
-                const enc = getTaskEtalon(row.file_name, user.SUBJ || 9, row.aid, row.exam, row.question);
+                const enc = getTaskEtalon(row.file_name, user.SUBJ || 9, row.aid, row.exam, row.question, 2);
                 return {
                     ...baseTask,
                     initialScore: (row.score !== null && row.score !== undefined) ? String(row.score) : '',
@@ -1153,9 +1399,9 @@ app.post('/api/finish-exam', async (request, response) => {
         for (let i = 0; i < evaluations.length; i++) {
             const ev = evaluations[i];
             const aid = ev.aid || (ev.fileName ? ev.fileName.split('_')[0] : '');
-            const enc = getTaskEtalon(ev.fileName, user.SUBJ || 9, aid, ev.exam, ev.question);
-            const encResult = ev.encoderResult || (enc.result !== undefined && enc.result !== '' ? String(enc.result) : null);
-            const encNote = ev.encoderNote || enc.note || null;
+            const enc = getTaskEtalon(ev.fileName, user.SUBJ || 9, aid, ev.exam, ev.question, examStage);
+            const encResult = (enc.result !== undefined && enc.result !== '') ? formatScoreValue(enc.result) : (ev.encoderResult ? formatScoreValue(ev.encoderResult) : null);
+            const encNote = (enc.note !== undefined && enc.note !== '') ? enc.note : (ev.encoderNote || null);
 
             await db.query(
                 `INSERT INTO exam_evaluations 
@@ -1172,7 +1418,7 @@ app.post('/api/finish-exam', async (request, response) => {
                     ev.fileName || '',
                     ev.exam || '',
                     ev.question || '',
-                    String(ev.selectedOption || ''),
+                    formatScoreValue(ev.selectedOption || ''),
                     ev.textareaValue || '',
                     ev.initialComment || null,
                     encNote,
@@ -1397,11 +1643,12 @@ app.get('/admin', requireAdmin, async (request, response) => {
 
             const aid = String(ev.aid || (ev.file_name ? ev.file_name.split('_')[0] : ''));
             const teacherSubj = teacherMap[ev.marker_fin] ? teacherMap[ev.marker_fin].SUBJ : 9;
-            const enc = getTaskEtalon(ev.file_name, teacherSubj, aid, ev.exam, ev.question);
-            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (ev.encoder_result !== null && ev.encoder_result !== undefined ? String(ev.encoder_result) : '');
-            const realNote = enc.note || ev.encoder_note || '';
+            const enc = getTaskEtalon(ev.file_name, teacherSubj, aid, ev.exam, ev.question, ev.stage);
+            const rawRealScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (ev.encoder_result !== null && ev.encoder_result !== undefined ? String(ev.encoder_result) : '');
+            const realScore = formatScoreValue(rawRealScore);
+            const realNote = (enc.note !== undefined && enc.note !== '') ? enc.note : (ev.encoder_note || '');
 
-            const teacherScore = String(ev.score !== null && ev.score !== undefined ? ev.score : '');
+            const teacherScore = formatScoreValue(ev.score !== null && ev.score !== undefined ? ev.score : '');
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
 
             const mapKey = `${ev.marker_fin}_${ev.file_name}`;
@@ -1421,7 +1668,7 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 initialComment = ev.initial_comment || '';
             }
 
-            const isScoreChanged = (isPart2 && initialScore !== null && String(initialScore) !== String(ev.score));
+            const isScoreChanged = (isPart2 && initialScore !== null && formatScoreValue(initialScore) !== formatScoreValue(ev.score));
             const isCommentChanged = (isPart2 && initialComment && (initialComment.trim() !== (ev.comment || '').trim()));
 
             if (isPart2 && (isCommentChanged || isScoreChanged)) {
@@ -1664,11 +1911,12 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
 
             const aid = String(ev.aid || (ev.file_name ? ev.file_name.split('_')[0] : ''));
             const teacherSubj = teacherMap[ev.marker_fin] ? teacherMap[ev.marker_fin].SUBJ : 9;
-            const enc = getTaskEtalon(ev.file_name, teacherSubj, aid, ev.exam, ev.question);
-            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (ev.encoder_result !== null && ev.encoder_result !== undefined ? String(ev.encoder_result) : '');
-            const realNote = enc.note || ev.encoder_note || '';
+            const enc = getTaskEtalon(ev.file_name, teacherSubj, aid, ev.exam, ev.question, ev.stage);
+            const rawRealScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (ev.encoder_result !== null && ev.encoder_result !== undefined ? String(ev.encoder_result) : '');
+            const realScore = formatScoreValue(rawRealScore);
+            const realNote = (enc.note !== undefined && enc.note !== '') ? enc.note : (ev.encoder_note || '');
 
-            const teacherScore = String(ev.score !== null && ev.score !== undefined ? ev.score : '');
+            const teacherScore = formatScoreValue(ev.score !== null && ev.score !== undefined ? ev.score : '');
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
 
             const mapKey = `${ev.marker_fin}_${ev.file_name}`;
@@ -1688,7 +1936,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                 initialComment = ev.initial_comment || '';
             }
 
-            const isScoreChanged = (isPart2 && initialScore !== null && String(initialScore) !== String(ev.score));
+            const isScoreChanged = (isPart2 && initialScore !== null && formatScoreValue(initialScore) !== formatScoreValue(ev.score));
             const isCommentChanged = (isPart2 && initialComment && (initialComment.trim() !== (ev.comment || '').trim()));
 
             if (isPart2 && (isCommentChanged || isScoreChanged)) {
@@ -1897,10 +2145,10 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
         const s1p1 = s1p1Raw.map(e => {
             s1p1Map[e.file_name] = e.score;
             const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
-            const enc = getTaskEtalon(e.file_name, teacher.SUBJ || 9, aid, e.exam, e.question);
-            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
-            const realNote = enc.note || e.encoder_note || '';
-            const teacherScore = String(e.score || '');
+            const enc = getTaskEtalon(e.file_name, teacher.SUBJ || 9, aid, e.exam, e.question, 1);
+            const realScore = formatScoreValue((enc.result !== undefined && enc.result !== '') ? enc.result : (e.encoder_result || ''));
+            const realNote = (enc.note !== undefined && enc.note !== '') ? enc.note : (e.encoder_note || '');
+            const teacherScore = formatScoreValue(e.score || '');
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
             const imgInfo = resolveTaskImages(e.file_name, 1, teacher.SUBJ || 9);
             return {
@@ -1922,15 +2170,15 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
         let hasChanges = false;
         const s1p2 = s1p2Raw.map(e => {
             const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
-            const enc = getTaskEtalon(e.file_name, teacher.SUBJ || 9, aid, e.exam, e.question);
-            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
-            const realNote = enc.note || e.encoder_note || '';
-            const teacherScore = String(e.score || '');
+            const enc = getTaskEtalon(e.file_name, teacher.SUBJ || 9, aid, e.exam, e.question, 1);
+            const realScore = formatScoreValue((enc.result !== undefined && enc.result !== '') ? enc.result : (e.encoder_result || ''));
+            const realNote = (enc.note !== undefined && enc.note !== '') ? enc.note : (e.encoder_note || '');
+            const teacherScore = formatScoreValue(e.score || '');
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
 
             const initialScore = s1p1Map[e.file_name] !== undefined ? s1p1Map[e.file_name] : e.score;
             const commentChanged = e.initial_comment && (e.initial_comment.trim() !== (e.comment || '').trim());
-            const scoreChanged = String(initialScore) !== String(e.score);
+            const scoreChanged = formatScoreValue(initialScore) !== formatScoreValue(e.score);
             if (commentChanged || scoreChanged) hasChanges = true;
             const imgInfo = resolveTaskImages(e.file_name, 1, teacher.SUBJ || 9);
             return {
@@ -1956,10 +2204,10 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
         const s2p1 = s2p1Raw.map(e => {
             s2p1Map[e.file_name] = e.score;
             const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
-            const enc = getTaskEtalon(e.file_name, teacher.SUBJ || 9, aid, e.exam, e.question);
-            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
-            const realNote = enc.note || e.encoder_note || '';
-            const teacherScore = String(e.score || '');
+            const enc = getTaskEtalon(e.file_name, teacher.SUBJ || 9, aid, e.exam, e.question, 2);
+            const realScore = formatScoreValue((enc.result !== undefined && enc.result !== '') ? enc.result : (e.encoder_result || ''));
+            const realNote = (enc.note !== undefined && enc.note !== '') ? enc.note : (e.encoder_note || '');
+            const teacherScore = formatScoreValue(e.score || '');
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
             const imgInfo = resolveTaskImages(e.file_name, 2, teacher.SUBJ || 9);
             return {
@@ -1980,15 +2228,15 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
 
         const s2p2 = s2p2Raw.map(e => {
             const aid = String(e.aid || (e.file_name ? e.file_name.split('_')[0] : ''));
-            const enc = getTaskEtalon(e.file_name, teacher.SUBJ || 9, aid, e.exam, e.question);
-            const realScore = (enc.result !== undefined && enc.result !== '') ? String(enc.result) : (e.encoder_result || '');
-            const realNote = enc.note || e.encoder_note || '';
-            const teacherScore = String(e.score || '');
+            const enc = getTaskEtalon(e.file_name, teacher.SUBJ || 9, aid, e.exam, e.question, 2);
+            const realScore = formatScoreValue((enc.result !== undefined && enc.result !== '') ? enc.result : (e.encoder_result || ''));
+            const realNote = (enc.note !== undefined && enc.note !== '') ? enc.note : (e.encoder_note || '');
+            const teacherScore = formatScoreValue(e.score || '');
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
 
             const initialScore = s2p1Map[e.file_name] !== undefined ? s2p1Map[e.file_name] : e.score;
             const commentChanged = e.initial_comment && (e.initial_comment.trim() !== (e.comment || '').trim());
-            const scoreChanged = String(initialScore) !== String(e.score);
+            const scoreChanged = formatScoreValue(initialScore) !== formatScoreValue(e.score);
             if (commentChanged || scoreChanged) hasChanges = true;
             const imgInfo = resolveTaskImages(e.file_name, 2, teacher.SUBJ || 9);
             return {
@@ -2090,6 +2338,43 @@ app.post('/admin/api/reset', requireAdmin, async (request, response) => {
     } catch (err) {
         console.error('Sıfırlama xətası:', err);
         response.status(500).json({ success: false, message: 'Sıfırlama zamanı xəta baş verdi: ' + err.message });
+    }
+});
+
+// Etalona görə yenidən hesablama (SQL və fayl adına əsasən, mövcud müəllim məlumatlarını silmədən)
+app.post('/admin/api/recalculate-etalon', requireAdmin, async (request, response) => {
+    try {
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+        const { subj } = request.body || {};
+
+        let allowedSubjs = isSuperAdmin ? null : adminInfo.allowedSubjs;
+        if (subj && subj !== 'all' && SUBJS[Number(subj)]) {
+            const numSubj = Number(subj);
+            if (isSuperAdmin || (allowedSubjs && allowedSubjs.includes(numSubj))) {
+                allowedSubjs = [numSubj];
+            }
+        }
+
+        const stats = await recalculateAllEvaluationsByEtalon(allowedSubjs, true);
+        console.log(`Admin (${adminUser}) etalona görə yenidən hesablama apardı (fayl adına görə):`, stats);
+
+        return response.json({
+            success: true,
+            message: `Etalonlar SQL bazasına əsasən yeniləndi və bütün qiymətləndirmələr fayl adına görə yenidən hesablandı!\n\n` +
+                     `• Yoxlanılan cavab sayı: ${stats.totalEvaluationsChecked}\n` +
+                     `• Fayl adına görə uyğunlaşan: ${stats.matchedByFileCount}\n` +
+                     `• Bazada yenilənən cavab qeydi: ${stats.updatedEvaluationsCount}\n` +
+                     `• Yenilənən aktiv qaralama: ${stats.updatedDraftsCount}`,
+            stats
+        });
+    } catch (err) {
+        console.error('Etalona görə yenidən hesablama xətası:', err);
+        response.status(500).json({
+            success: false,
+            message: 'Yenidən hesablama zamanı xəta baş verdi: ' + err.message
+        });
     }
 });
 
@@ -2711,6 +2996,11 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
                 return response.status(403).json({ success: false, message: 'Bu fənnin yoxlama işini redaktə etmək səlahiyyətiniz yoxdur.' });
             }
 
+            if (!image_base64 && existing[0].file_name) {
+                file_name = existing[0].file_name;
+                image_path = existing[0].image_path || `/public/image_data/${numStage}/${numSubj}/${file_name}`;
+            }
+
             await db.query(`
                 UPDATE student_works SET
                     task_id = ?, subj = ?, exam = ?, task_number = ?, stage = ?,
@@ -2721,6 +3011,15 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
                 task_id || null, numSubj, cleanExam, cleanNumber, numStage,
                 cleanAid, file_name, image_path, parsedScore, cleanNote, id
             ]);
+
+            // Eyni fayl adına malik mövcud qiymətləndirmələri də etalona uyğun yeniləyirik
+            const formattedScore = parsedScore !== null ? formatScoreValue(parsedScore) : null;
+            await db.query(`
+                UPDATE exam_evaluations
+                SET encoder_result = COALESCE(?, encoder_result),
+                    encoder_note = ?
+                WHERE file_name = ? AND stage = ?
+            `, [formattedScore, cleanNote, file_name, numStage]);
 
             syncWorkWithEncoderExcel('upsert', {
                 exam: cleanExam, pupil_code: cleanAid, subj: numSubj,

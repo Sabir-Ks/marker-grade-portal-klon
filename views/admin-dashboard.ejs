@@ -233,6 +233,31 @@
             box-shadow: 0 4px 10px rgba(5, 150, 105, 0.4);
         }
 
+        .btn-recalc-etalon {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: #ffffff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+            transition: all 0.2s ease;
+        }
+        .btn-recalc-etalon:hover:not(:disabled) {
+            background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.45);
+        }
+        .btn-recalc-etalon:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+
         /* Upload Modal Xüsusi Stilləri */
         .upload-guide-card {
             background: #f8fafc;
@@ -1500,6 +1525,9 @@
             </div>
 
             <div class="action-buttons">
+                <button type="button" id="btnRecalcEtalonTop" class="btn-recalc-etalon" onclick="recalculateByEtalon()" title="SQL bazasındakı etalonlara və fayl adına əsasən bütün qiymətləndirmələri yenidən hesabla (heç bir müəllim məlumatı silinmir)">
+                    <span>🔄</span> Etalona Görə Yenidən Hesabla
+                </button>
                 <button type="button" class="btn-upload-excel" onclick="openUploadEncoderModal()" title="Etalon balları və rəyləri Excel (.xlsx) ilə yenilə">
                     <span>📊</span> Etalon Qeydləri Yenilə (.xlsx)
                 </button>
@@ -1707,6 +1735,9 @@
                 </div>
 
                 <div class="answers-filter-group">
+                    <button type="button" id="btnRecalcEtalonSub" class="btn-filter-chip" onclick="recalculateByEtalon()" style="background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; font-weight: 700;" title="SQL bazasındakı etalonlara və fayl adına əsasən yenidən hesabla">
+                        🔄 Etalona Görə Yenidən Hesabla
+                    </button>
                     <button type="button" class="btn-filter-chip toggle-warn" id="chipToggleChanged" onclick="toggleAnswersFilter('onlyChanged')">
                         ✏️ Yalnız Rəyi Dəyişənlər
                     </button>
@@ -2456,6 +2487,51 @@
 
         function closeDetailsModal() {
             document.getElementById('detailsModalOverlay').style.display = 'none';
+        }
+
+        // Etalona görə yenidən hesablama (SQL və fayl adına əsasən, heç bir müəllim məlumatını silmədən)
+        async function recalculateByEtalon() {
+            const btnTop = document.getElementById('btnRecalcEtalonTop');
+            const btnSub = document.getElementById('btnRecalcEtalonSub');
+            const origTopHtml = btnTop ? btnTop.innerHTML : '';
+            const origSubHtml = btnSub ? btnSub.innerHTML : '';
+
+            try {
+                if (btnTop) {
+                    btnTop.disabled = true;
+                    btnTop.innerHTML = '<span>⏳</span> Hesablanır...';
+                }
+                if (btnSub) {
+                    btnSub.disabled = true;
+                    btnSub.innerHTML = '⏳ Hesablanır...';
+                }
+
+                const currentSubj = '<%= selectedSubj %>';
+                const res = await fetch('/admin/api/recalculate-etalon', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ subj: currentSubj })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert(data.message || 'Etalonlar SQL bazasına əsasən yeniləndi və bütün cavablar fayl adına görə yenidən hesablandı!');
+                    window.location.reload();
+                } else {
+                    alert('Xəta: ' + (data.message || 'Yenidən hesablama uğursuz oldu.'));
+                }
+            } catch (err) {
+                console.error('Yenidən hesablama xətası:', err);
+                alert('Server xətası baş verdi.');
+            } finally {
+                if (btnTop) {
+                    btnTop.disabled = false;
+                    btnTop.innerHTML = origTopHtml;
+                }
+                if (btnSub) {
+                    btnSub.disabled = false;
+                    btnSub.innerHTML = origSubHtml;
+                }
+            }
         }
 
         // Bütün imtahanı sıfırlamaq
