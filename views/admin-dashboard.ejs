@@ -2749,7 +2749,7 @@
                 const res = await fetch('/admin/api/evaluation/update-score', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ evalId, score: newScore })
+                    body: JSON.stringify({ evalId, score: newScore, newScore: newScore })
                 });
                 const data = await res.json();
                 if (!data.success) {
@@ -2757,7 +2757,7 @@
                     return;
                 }
 
-                const formattedScore = data.score;
+                const formattedScore = (data.score !== undefined && data.score !== null) ? data.score : (data.newScore || '0');
                 const realScore = data.realScore;
                 const isScoreMatch = data.isScoreMatch;
 

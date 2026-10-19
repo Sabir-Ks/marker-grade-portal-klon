@@ -2546,17 +2546,21 @@ app.post('/admin/api/evaluation/update-score', requireAdmin, async (request, res
         const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
         const isSuperAdmin = (adminInfo.allowedSubjs === null);
 
-        const { evalId, newScore } = request.body || {};
+        const { evalId, newScore, score } = request.body || {};
         const idNum = parseInt(evalId, 10);
         if (!idNum) {
             return response.status(400).json({ success: false, message: 'Tapşırıq ID-si yanlışdır.' });
         }
 
-        if (newScore === undefined || newScore === null || String(newScore).trim() === '') {
+        const candidateScore = (newScore !== undefined && newScore !== null && String(newScore).trim() !== '')
+            ? newScore
+            : ((score !== undefined && score !== null && String(score).trim() !== '') ? score : null);
+
+        if (candidateScore === null || candidateScore === undefined) {
             return response.status(400).json({ success: false, message: 'Yeni bal daxil edilməlidir.' });
         }
 
-        const cleanScore = formatScoreValue(newScore);
+        const cleanScore = formatScoreValue(candidateScore);
 
         const [evRows] = await db.query('SELECT * FROM exam_evaluations WHERE id = ?', [idNum]);
         if (evRows.length === 0) {
@@ -2605,6 +2609,7 @@ app.post('/admin/api/evaluation/update-score', requireAdmin, async (request, res
             success: true,
             evalId: idNum,
             sessionId: ev.session_id,
+            score: cleanScore,
             newScore: cleanScore,
             realScore,
             isScoreMatch,
