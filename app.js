@@ -2531,6 +2531,7 @@ app.post('/admin/api/evaluation/rate', requireAdmin, async (request, response) =
             evalId: idNum,
             sessionId: ev.session_id,
             admin_rating: dbVal,
+            rating: dbVal,
             sessionCounts: { tamCount, qismenCount, sehvCount }
         });
     } catch (err) {
