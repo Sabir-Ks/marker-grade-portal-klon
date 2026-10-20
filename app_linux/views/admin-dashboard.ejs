@@ -2014,13 +2014,17 @@
                                                                             data-eval-score-select="<%= e.id %>" 
                                                                             onchange="updateTeacherEvalScore(<%= e.id %>, this.value)"
                                                                             title="Müəllimin yazdığı balı redaktə etmək üçün seçin">
-                                                                        <% if (!['0', '1', '2', '3'].includes(curScoreStr) && curScoreStr !== '') { %>
+                                                                        <% 
+                                                                            const maxBalLimit = (e.maxScore !== undefined && e.maxScore !== null) ? Number(e.maxScore) : 2;
+                                                                            const allowedScores = [];
+                                                                            for (let b = 0; b <= maxBalLimit; b++) allowedScores.push(String(b));
+                                                                        %>
+                                                                        <% if (!allowedScores.includes(curScoreStr) && curScoreStr !== '') { %>
                                                                             <option value="<%= curScoreStr %>" selected>✏️ <%= curScoreStr %> bal</option>
                                                                         <% } %>
-                                                                        <option value="0" <%= curScoreStr === '0' ? 'selected' : '' %>>✏️ 0 bal</option>
-                                                                        <option value="1" <%= curScoreStr === '1' ? 'selected' : '' %>>✏️ 1 bal</option>
-                                                                        <option value="2" <%= curScoreStr === '2' ? 'selected' : '' %>>✏️ 2 bal</option>
-                                                                        <option value="3" <%= curScoreStr === '3' ? 'selected' : '' %>>✏️ 3 bal</option>
+                                                                        <% for (let b = 0; b <= maxBalLimit; b++) { %>
+                                                                            <option value="<%= b %>" <%= curScoreStr === String(b) ? 'selected' : '' %>>✏️ <%= b %> bal</option>
+                                                                        <% } %>
                                                                     </select>
                                                                     <span class="eval-save-toast" data-eval-toast="<%= e.id %>">✓</span>
                                                                 </div>
@@ -2504,22 +2508,29 @@
             renderModalContent();
         }
 
-        function buildScoreEditHtml(evalId, curScore) {
+        function buildScoreEditHtml(evalId, curScore, maxScore = 2) {
             const curScoreStr = (curScore !== '' && curScore !== null && curScore !== undefined && curScore !== 'undefined') ? String(curScore).trim() : '0';
-            const customOpt = (!['0', '1', '2', '3'].includes(curScoreStr) && curScoreStr !== '')
+            const limit = (maxScore !== undefined && maxScore !== null && !isNaN(Number(maxScore))) ? Number(maxScore) : 2;
+            const valid = [];
+            for (let b = 0; b <= limit; b++) valid.push(String(b));
+
+            const customOpt = (!valid.includes(curScoreStr) && curScoreStr !== '')
                 ? `<option value="${curScoreStr}" selected>✏️ ${curScoreStr} bal</option>`
                 : '';
+
+            let optsHtml = customOpt;
+            for (let b = 0; b <= limit; b++) {
+                optsHtml += `<option value="${b}" ${curScoreStr === String(b) ? 'selected' : ''}>✏️ ${b} bal</option>`;
+            }
+
             return `
                 <div class="admin-score-edit-wrap" style="display: inline-flex;">
                     <select class="admin-score-select" 
                             data-eval-score-select="${evalId}" 
+                            data-eval-max-score="${limit}" 
                             onchange="updateTeacherEvalScore(${evalId}, this.value)"
                             title="Müəllimin yazdığı balı redaktə etmək üçün seçin">
-                        ${customOpt}
-                        <option value="0" ${curScoreStr === '0' ? 'selected' : ''}>✏️ 0 bal</option>
-                        <option value="1" ${curScoreStr === '1' ? 'selected' : ''}>✏️ 1 bal</option>
-                        <option value="2" ${curScoreStr === '2' ? 'selected' : ''}>✏️ 2 bal</option>
-                        <option value="3" ${curScoreStr === '3' ? 'selected' : ''}>✏️ 3 bal</option>
+                        ${optsHtml}
                     </select>
                     <span class="eval-save-toast" data-eval-toast="${evalId}">✓</span>
                 </div>
@@ -2602,7 +2613,7 @@
                             <div style="margin-bottom: 10px; font-size: 13.5px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                                 <div style="display: flex; align-items: center; gap: 6px;">
                                     <strong>Müəllimin Balı (Düzəliş):</strong> 
-                                    ${buildScoreEditHtml(ev.id, ev.score)}
+                                    ${buildScoreEditHtml(ev.id, ev.score, ev.maxScore)}
                                     ${isScoreChanged ? `<span style="background: #fef08a; padding: 2px 6px; border-radius: 4px; font-size: 11.5px; font-weight: 700;">(İlkin: ${ev.initial_score} bal)</span>` : ''}
                                 </div>
                                 <div>
@@ -2660,7 +2671,7 @@
                                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                     <div style="display: flex; align-items: center; gap: 6px;">
                                         <span style="font-size: 11.5px; font-weight: 700; color: #475569;">Bal:</span>
-                                        ${buildScoreEditHtml(ev.id, ev.score)}
+                                        ${buildScoreEditHtml(ev.id, ev.score, ev.maxScore)}
                                     </div>
                                     <span style="font-size: 11.5px; color: #64748b; font-weight: 600;">(Əsl: ${realVal} bal)</span>
                                     <span data-eval-match="${ev.id}">
@@ -2991,9 +3002,14 @@
             // Əgər cədvəldə sonradan bal və ya admin qiyməti dəyişdirilibsə, ən son dəyəri DOM-dan götürək
             let liveScore = teacherScore;
             let liveRating = adminRating || '';
+            let liveMaxScore = 2;
             if (evalId) {
                 const existingSelect = document.querySelector(`[data-eval-score-select="${evalId}"]`);
-                if (existingSelect) liveScore = existingSelect.value;
+                if (existingSelect) {
+                    liveScore = existingSelect.value;
+                    const attrMax = existingSelect.getAttribute('data-eval-max-score');
+                    if (attrMax) liveMaxScore = Number(attrMax);
+                }
                 const existingGroup = document.querySelector(`[data-eval-rating-group="${evalId}"]`);
                 if (existingGroup) {
                     const actBtn = existingGroup.querySelector('.btn-admin-rate.active');
@@ -3005,7 +3021,7 @@
                 <div class="admin-img-scores-row">
                     <div style="display: flex; align-items: center; gap: 6px;">
                         <strong>Müəllimin Balı (Düzəliş):</strong> 
-                        ${evalId ? buildScoreEditHtml(evalId, liveScore) : `<span class="score-box marker">${liveScore !== '' && liveScore !== null && liveScore !== 'undefined' ? liveScore + ' bal' : 'Seçilməyib'}</span>`}
+                        ${evalId ? buildScoreEditHtml(evalId, liveScore, liveMaxScore) : `<span class="score-box marker">${liveScore !== '' && liveScore !== null && liveScore !== 'undefined' ? liveScore + ' bal' : 'Seçilməyib'}</span>`}
                     </div>
                     <div>
                         <strong>Excel Əsl Balı:</strong>

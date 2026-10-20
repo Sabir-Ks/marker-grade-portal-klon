@@ -1523,19 +1523,20 @@ CREATE TABLE IF NOT EXISTS exam_tasks (
     exam VARCHAR(50) NOT NULL,
     task_number VARCHAR(50) NOT NULL,
     task_order INT DEFAULT 1,
+    max_score INT NOT NULL DEFAULT 2,
     question_image VARCHAR(255),
     meyar_image VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_subj_exam_task (subj, exam, task_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT IGNORE INTO exam_tasks (id, subj, exam, task_number, task_order, question_image, meyar_image) VALUES
-(1, 9, '214', '58', 1, '/public/image_question/9/214/sual_Страница_1.jpg', '/public/image_meyar/9/214/1.jpg'),
-(2, 9, '214', '59', 1, '/public/image_question/9/214/sual_Страница_2.jpg', '/public/image_meyar/9/214/2.jpg'),
-(3, 9, '214', '60', 1, '/public/image_question/9/214/sual_Страница_3.jpg', '/public/image_meyar/9/214/3.jpg'),
-(4, 9, '225', '58', 1, '/public/image_question/9/225/1.jpg', '/public/image_meyar/9/225/coğrafiya_2_1.jpg'),
-(5, 9, '225', '59', 1, '/public/image_question/9/225/2.jpg', '/public/image_meyar/9/225/coğrafiya_2_2.jpg'),
-(6, 9, '225', '60', 1, '/public/image_question/9/225/3.jpg', '/public/image_meyar/9/225/coğrafiya_2_3.jpg');
+INSERT IGNORE INTO exam_tasks (id, subj, exam, task_number, task_order, max_score, question_image, meyar_image) VALUES
+(1, 9, '214', '58', 1, 3, '/public/image_question/9/214/sual_Страница_1.jpg', '/public/image_meyar/9/214/1.jpg'),
+(2, 9, '214', '59', 1, 3, '/public/image_question/9/214/sual_Страница_2.jpg', '/public/image_meyar/9/214/2.jpg'),
+(3, 9, '214', '60', 1, 3, '/public/image_question/9/214/sual_Страница_3.jpg', '/public/image_meyar/9/214/3.jpg'),
+(4, 9, '225', '58', 1, 3, '/public/image_question/9/225/1.jpg', '/public/image_meyar/9/225/coğrafiya_2_1.jpg'),
+(5, 9, '225', '59', 1, 3, '/public/image_question/9/225/2.jpg', '/public/image_meyar/9/225/coğrafiya_2_2.jpg'),
+(6, 9, '225', '60', 1, 3, '/public/image_question/9/225/3.jpg', '/public/image_meyar/9/225/coğrafiya_2_3.jpg');
 
 -- ==========================================
 -- Cədvəl: student_works (Yoxlama İşləri)
@@ -1544,6 +1545,7 @@ CREATE TABLE IF NOT EXISTS student_works (
     id INT AUTO_INCREMENT PRIMARY KEY,
     task_id INT,
     subj INT NOT NULL,
+    sub_field VARCHAR(50) DEFAULT NULL,
     exam VARCHAR(50) NOT NULL,
     task_number VARCHAR(50) NOT NULL,
     stage INT NOT NULL,
@@ -1551,6 +1553,7 @@ CREATE TABLE IF NOT EXISTS student_works (
     file_name VARCHAR(255) NOT NULL,
     image_path VARCHAR(255),
     real_score DECIMAL(5,2) DEFAULT NULL,
+    max_score INT NOT NULL DEFAULT 2,
     etalon_note TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_subj_stage (subj, stage),

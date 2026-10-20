@@ -242,6 +242,19 @@ async function initDatabase() {
             console.warn('student_works sub_field sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
         }
 
+        try {
+            const [colsTasks] = await db.query("SHOW COLUMNS FROM exam_tasks LIKE 'max_score'");
+            if (colsTasks.length === 0) {
+                await db.query("ALTER TABLE exam_tasks ADD COLUMN max_score INT NOT NULL DEFAULT 2 AFTER task_order");
+            }
+            const [colsWorks] = await db.query("SHOW COLUMNS FROM student_works LIKE 'max_score'");
+            if (colsWorks.length === 0) {
+                await db.query("ALTER TABLE student_works ADD COLUMN max_score INT NOT NULL DEFAULT 2 AFTER real_score");
+            }
+        } catch (colErr) {
+            console.warn('max_score sütunları yoxlanılarkən xəbərdarlıq:', colErr.message);
+        }
+
         await syncDatabaseSqlSafely(false);
 
         console.log('MySQL cədvəlləri hazırdır.');
@@ -892,6 +905,10 @@ function buildTaskFromFilename(file, urlPrefix, user) {
 
     const etalon = getTaskEtalon(file, subjKey, oldname, exam, question, stageVal);
 
+    const taskMaxScore = (cachedTask && cachedTask.max_score !== undefined && cachedTask.max_score !== null)
+        ? Number(cachedTask.max_score)
+        : ((sw && sw.max_score !== undefined && sw.max_score !== null) ? Number(sw.max_score) : 2);
+
     return {
         path: finalPath,
         file: file,
@@ -899,6 +916,7 @@ function buildTaskFromFilename(file, urlPrefix, user) {
         exam: exam,
         question: question,
         qIndex: qIndex,
+        maxScore: taskMaxScore,
         subField: (sw && sw.sub_field) ? sw.sub_field : (etalon.sub_field || null),
         meyarImage: meyarImage,
         questionImage: questionImage,
@@ -1838,10 +1856,14 @@ app.get('/admin', requireAdmin, async (request, response) => {
             const imgInfo = resolveTaskImages(ev.file_name, ev.stage, t.SUBJ || 9);
             const swWork = findStudentWorkByFile(ev.file_name, t.SUBJ || 9, ev.stage);
             const subField = ev.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '';
+            const taskMaxScore = (swWork && swWork.max_score !== undefined && swWork.max_score !== null)
+                ? Number(swWork.max_score)
+                : (examTasksMap[`${t.SUBJ || 9}_${ev.exam}_${ev.question}`]?.max_score || 2);
 
             evalsBySession[ev.session_id].push({
                 ...ev,
                 sub_field: subField,
+                maxScore: taskMaxScore,
                 aid,
                 realScore,
                 realNote,
@@ -2333,9 +2355,13 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
             const imgInfo = resolveTaskImages(e.file_name, 1, teacher.SUBJ || 9);
             const swWork = findStudentWorkByFile(e.file_name, teacher.SUBJ || 9, 1);
+            const taskMaxScore = (swWork && swWork.max_score !== undefined && swWork.max_score !== null)
+                ? Number(swWork.max_score)
+                : (examTasksMap[`${teacher.SUBJ || 9}_${e.exam}_${e.question}`]?.max_score || 2);
             return {
                 ...e,
                 sub_field: e.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '',
+                maxScore: taskMaxScore,
                 aid,
                 realScore,
                 realNote,
@@ -2365,9 +2391,13 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             if (commentChanged || scoreChanged) hasChanges = true;
             const imgInfo = resolveTaskImages(e.file_name, 1, teacher.SUBJ || 9);
             const swWork = findStudentWorkByFile(e.file_name, teacher.SUBJ || 9, 1);
+            const taskMaxScore = (swWork && swWork.max_score !== undefined && swWork.max_score !== null)
+                ? Number(swWork.max_score)
+                : (examTasksMap[`${teacher.SUBJ || 9}_${e.exam}_${e.question}`]?.max_score || 2);
             return {
                 ...e,
                 sub_field: e.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '',
+                maxScore: taskMaxScore,
                 aid,
                 realScore,
                 realNote,
@@ -2396,9 +2426,13 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
             const imgInfo = resolveTaskImages(e.file_name, 2, teacher.SUBJ || 9);
             const swWork = findStudentWorkByFile(e.file_name, teacher.SUBJ || 9, 2);
+            const taskMaxScore = (swWork && swWork.max_score !== undefined && swWork.max_score !== null)
+                ? Number(swWork.max_score)
+                : (examTasksMap[`${teacher.SUBJ || 9}_${e.exam}_${e.question}`]?.max_score || 2);
             return {
                 ...e,
                 sub_field: e.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '',
+                maxScore: taskMaxScore,
                 aid,
                 realScore,
                 realNote,
@@ -2427,9 +2461,13 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             if (commentChanged || scoreChanged) hasChanges = true;
             const imgInfo = resolveTaskImages(e.file_name, 2, teacher.SUBJ || 9);
             const swWork = findStudentWorkByFile(e.file_name, teacher.SUBJ || 9, 2);
+            const taskMaxScore = (swWork && swWork.max_score !== undefined && swWork.max_score !== null)
+                ? Number(swWork.max_score)
+                : (examTasksMap[`${teacher.SUBJ || 9}_${e.exam}_${e.question}`]?.max_score || 2);
             return {
                 ...e,
                 sub_field: e.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '',
+                maxScore: taskMaxScore,
                 aid,
                 realScore,
                 realNote,
@@ -3177,11 +3215,12 @@ app.get('/api/tasks-manager/data', requireAdminOrTeacher, async (request, respon
 app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, response) => {
     try {
         const { isSuperAdmin, allowedSubjs } = getTasksManagerPermissions(request);
-        const { id, subj, exam, task_number, question_image_base64, question_image_name, meyar_image_base64, meyar_image_name } = request.body;
+        const { id, subj, exam, task_number, max_score, question_image_base64, question_image_name, meyar_image_base64, meyar_image_name } = request.body;
 
         const cleanExam = String(exam || '').trim();
         const cleanNumber = String(task_number || '').trim();
         const numSubj = Number(subj) || (allowedSubjs && allowedSubjs[0] ? allowedSubjs[0] : 9);
+        const numMaxScore = (max_score !== undefined && max_score !== null && max_score !== '') ? Math.max(1, Math.min(10, parseInt(max_score, 10))) : 2;
 
         if (!isSuperAdmin && (!allowedSubjs || !allowedSubjs.includes(numSubj))) {
             return response.status(403).json({ success: false, message: 'Bu fənn üzrə tapşırıq əlavə etmək və ya dəyişmək səlahiyyətiniz yoxdur.' });
@@ -3224,35 +3263,43 @@ app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, 
 
             await db.query(`
                 UPDATE exam_tasks SET
-                    subj = ?, exam = ?, task_number = ?,
+                    subj = ?, exam = ?, task_number = ?, max_score = ?,
                     question_image = COALESCE(?, question_image),
                     meyar_image = COALESCE(?, meyar_image)
                 WHERE id = ?
-            `, [numSubj, cleanExam, cleanNumber, question_image, meyar_image, id]);
+            `, [numSubj, cleanExam, cleanNumber, numMaxScore, question_image, meyar_image, id]);
 
+            // Tələb: "bir tapsiriq edit edilende butun yazi islerinin max_bal ona uygun duzelsin"
             await db.query(`
-                UPDATE student_works SET subj = ?, exam = ?, task_number = ? WHERE task_id = ?
-            `, [numSubj, cleanExam, cleanNumber, id]);
+                UPDATE student_works SET subj = ?, exam = ?, task_number = ?, max_score = ?
+                WHERE task_id = ? OR (subj = ? AND exam = ? AND task_number = ?)
+            `, [numSubj, cleanExam, cleanNumber, numMaxScore, id, numSubj, cleanExam, cleanNumber]);
 
             await refreshExamTasksMap();
             await refreshStudentWorksMap();
-            return response.json({ success: true, message: 'Tapşırıq uğurla yeniləndi!' });
+            return response.json({ success: true, message: `Tapşırıq uğurla yeniləndi! Maksimum bal (${numMaxScore}) bu tapşırığın bütün yazı işlərinə tətbiq edildi.` });
         } else {
             if (!question_image || !meyar_image) {
                 return response.status(400).json({ success: false, message: 'Yeni tapşırıq üçün həm sual şərti, həm də meyar şəkli yüklənməlidir.' });
             }
 
             await db.query(`
-                INSERT INTO exam_tasks (subj, exam, task_number, question_image, meyar_image)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO exam_tasks (subj, exam, task_number, max_score, question_image, meyar_image)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE
+                    max_score = VALUES(max_score),
                     question_image = VALUES(question_image),
                     meyar_image = VALUES(meyar_image)
-            `, [numSubj, cleanExam, cleanNumber, question_image, meyar_image]);
+            `, [numSubj, cleanExam, cleanNumber, numMaxScore, question_image, meyar_image]);
+
+            await db.query(`
+                UPDATE student_works SET max_score = ?
+                WHERE subj = ? AND exam = ? AND task_number = ?
+            `, [numMaxScore, numSubj, cleanExam, cleanNumber]);
 
             await refreshExamTasksMap();
             await refreshStudentWorksMap();
-            return response.json({ success: true, message: 'Yeni tapşırıq uğurla əlavə edildi!' });
+            return response.json({ success: true, message: `Yeni tapşırıq uğurla əlavə edildi (Maksimum bal: ${numMaxScore})!` });
         }
     } catch (err) {
         console.error('/api/tasks-manager/task/save xətası:', err);
@@ -3321,6 +3368,17 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
             await fs.writeFile(filePath, Buffer.from(image_base64, 'base64'));
         }
 
+        let workMaxScore = 2;
+        try {
+            if (task_id) {
+                const [tRows] = await db.query('SELECT max_score FROM exam_tasks WHERE id = ?', [task_id]);
+                if (tRows.length > 0 && tRows[0].max_score) workMaxScore = Number(tRows[0].max_score);
+            } else {
+                const [tRows] = await db.query('SELECT max_score FROM exam_tasks WHERE subj = ? AND exam = ? AND task_number = ?', [numSubj, cleanExam, cleanNumber]);
+                if (tRows.length > 0 && tRows[0].max_score) workMaxScore = Number(tRows[0].max_score);
+            }
+        } catch (e) {}
+
         if (id) {
             const [existing] = await db.query('SELECT * FROM student_works WHERE id = ?', [id]);
             if (existing.length === 0) return response.status(404).json({ success: false, message: 'Yoxlama işi tapılmadı.' });
@@ -3338,11 +3396,11 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
                 UPDATE student_works SET
                     task_id = ?, subj = ?, exam = ?, task_number = ?, stage = ?,
                     pupil_code = ?, file_name = ?, image_path = ?,
-                    real_score = ?, etalon_note = ?
+                    real_score = ?, max_score = ?, etalon_note = ?
                 WHERE id = ?
             `, [
                 task_id || null, numSubj, cleanExam, cleanNumber, numStage,
-                cleanAid, file_name, image_path, parsedScore, cleanNote, id
+                cleanAid, file_name, image_path, parsedScore, workMaxScore, cleanNote, id
             ]);
 
             // Eyni fayl adına malik mövcud qiymətləndirmələri də etalona uyğun yeniləyirik
@@ -3367,11 +3425,11 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
             }
 
             await db.query(`
-                INSERT INTO student_works (task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, etalon_note)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO student_works (task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, max_score, etalon_note)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, [
                 task_id || null, numSubj, cleanExam, cleanNumber, numStage,
-                cleanAid, file_name, image_path, parsedScore, cleanNote
+                cleanAid, file_name, image_path, parsedScore, workMaxScore, cleanNote
             ]);
 
             syncWorkWithEncoderExcel('upsert', {

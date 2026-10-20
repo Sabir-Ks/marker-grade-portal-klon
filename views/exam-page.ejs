@@ -1055,10 +1055,14 @@
                                     class="score-select" 
                                     onchange="onScoreChange(<%= idx %>)">
                                 <option value="">-- Bal seçin --</option>
-                                <option value="0" <%= initialScore === '0' ? 'selected' : '' %>>0 bal</option>
-                                <option value="1" <%= initialScore === '1' ? 'selected' : '' %>>1 bal</option>
-                                <option value="2" <%= initialScore === '2' ? 'selected' : '' %>>2 bal</option>
-                                <option value="3" <%= initialScore === '3' ? 'selected' : '' %>>3 bal</option>
+                                <% 
+                                    const taskMax = (task && task.maxScore !== undefined && task.maxScore !== null) 
+                                        ? Number(task.maxScore) 
+                                        : 2; 
+                                %>
+                                <% for (let b = 0; b <= taskMax; b++) { %>
+                                    <option value="<%= b %>" <%= initialScore === String(b) ? 'selected' : '' %>><%= b %> bal</option>
+                                <% } %>
                             </select>
                         </div>
 

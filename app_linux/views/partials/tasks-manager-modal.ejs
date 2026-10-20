@@ -67,17 +67,18 @@
                         <thead>
                             <tr>
                                 <th style="width: 140px;">Fənn</th>
-                                <th style="width: 100px;">İmtahan №</th>
-                                <th style="width: 110px;">Tapşırıq №</th>
-                                <th style="width: 140px; text-align: center;">Şərti (Sual)</th>
-                                <th style="width: 140px; text-align: center;">Meyarı</th>
-                                <th style="width: 130px; text-align: center;">Yoxlama İşləri</th>
+                                <th style="width: 95px;">İmtahan №</th>
+                                <th style="width: 105px;">Tapşırıq №</th>
+                                <th style="width: 105px; text-align: center;">Maks. Bal</th>
+                                <th style="width: 130px; text-align: center;">Şərti (Sual)</th>
+                                <th style="width: 130px; text-align: center;">Meyarı</th>
+                                <th style="width: 120px; text-align: center;">Yoxlama İşləri</th>
                                 <th style="width: 150px; text-align: right;">Əməliyyatlar</th>
                             </tr>
                         </thead>
                         <tbody id="tmTasksTableBody">
                             <tr>
-                                <td colspan="7" class="tm-empty-state">Yüklənir...</td>
+                                <td colspan="8" class="tm-empty-state">Yüklənir...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -165,7 +166,7 @@
         <form id="tmTaskForm" onsubmit="submitTaskForm(event)">
             <input type="hidden" id="tmTaskId" value="">
 
-            <div class="tm-form-grid">
+            <div class="tm-form-grid" style="grid-template-columns: 1.2fr 1fr 1fr 1.1fr;">
                 <div class="tm-form-group">
                     <label for="tmTaskSubj" class="tm-label">Fənn <span class="tm-required">*</span></label>
                     <select id="tmTaskSubj" class="tm-input" required>
@@ -189,6 +190,15 @@
                 <div class="tm-form-group">
                     <label for="tmTaskNumber" class="tm-label">Tapşırığın Nömrəsi <span class="tm-required">*</span></label>
                     <input type="text" id="tmTaskNumber" class="tm-input" placeholder="Məs: 58, 59, 60" required>
+                </div>
+
+                <div class="tm-form-group">
+                    <label for="tmTaskMaxScore" class="tm-label">Maksimum Bal <span class="tm-required">*</span></label>
+                    <select id="tmTaskMaxScore" class="tm-input" required title="Bu tapşırıq üçün meyar üzrə maksimum bal şkalası">
+                        <option value="1">1 bal (0, 1)</option>
+                        <option value="2" selected>2 bal (0, 1, 2)</option>
+                        <option value="3">3 bal (0, 1, 2, 3)</option>
+                    </select>
                 </div>
             </div>
 
@@ -1078,7 +1088,7 @@ function renderTmTasksTable() {
     document.getElementById('tmTasksBadge').textContent = filtered.length;
 
     if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="tm-empty-state">Heç bir tapşırıq tapılmadı. Yeni tapşırıq əlavə edə bilərsiniz.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="tm-empty-state">Heç bir tapşırıq tapılmadı. Yeni tapşırıq əlavə edə bilərsiniz.</td></tr>`;
         return;
     }
 
@@ -1086,12 +1096,18 @@ function renderTmTasksTable() {
         const qImg = t.question_image || '/public/image_question/sual_Страница_1.jpg';
         const mImg = t.meyar_image || '/public/image_meyar/1.jpg';
         const worksCount = t.works_count || 0;
+        const maxScoreVal = (t.max_score !== undefined && t.max_score !== null) ? t.max_score : 2;
 
         return `
             <tr>
                 <td><strong>${t.subj_name || ('Fənn ' + t.subj)}</strong></td>
                 <td><span style="font-family: monospace; font-weight: 700; color: #1e3a8a;">${t.exam}</span></td>
                 <td><span style="font-family: monospace; font-weight: 700; color: #0f766e;">${t.task_number}</span></td>
+                <td style="text-align: center;">
+                    <span class="tm-badge" style="background: #e0e7ff; color: #3730a3; font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 6px;">
+                        🎯 ${maxScoreVal} bal
+                    </span>
+                </td>
                 <td style="text-align: center;">
                     <img src="${qImg}" class="tm-thumb-img" alt="Sual" title="Böyütmək üçün klikləyin" onclick="openTmLightbox('${qImg}', 'Sual Şərti: İmtahan ${t.exam}, Tapşırıq ${t.task_number}')">
                 </td>
@@ -1211,6 +1227,7 @@ function openTaskFormModal() {
     document.getElementById('tmTaskForm').reset();
     document.getElementById('tmTaskId').value = '';
     document.getElementById('tmTaskFormTitle').textContent = 'Yeni Tapşırıq Əlavə Et';
+    document.getElementById('tmTaskMaxScore').value = '2';
     document.getElementById('tmTaskQReq').style.display = 'inline';
     document.getElementById('tmTaskMReq').style.display = 'inline';
     document.getElementById('tmTaskQFile').required = true;
@@ -1242,6 +1259,7 @@ function openEditTaskModal(id) {
     document.getElementById('tmTaskSubj').value = String(task.subj);
     document.getElementById('tmTaskExam').value = task.exam;
     document.getElementById('tmTaskNumber').value = task.task_number;
+    document.getElementById('tmTaskMaxScore').value = String(task.max_score || 2);
 
     // Redaktədə köhnə şəkillər artıq var, məcburi deyil
     document.getElementById('tmTaskQReq').style.display = 'none';
@@ -1275,6 +1293,7 @@ async function submitTaskForm(e) {
         const subj = document.getElementById('tmTaskSubj').value;
         const exam = document.getElementById('tmTaskExam').value.trim();
         const task_number = document.getElementById('tmTaskNumber').value.trim();
+        const max_score = Number(document.getElementById('tmTaskMaxScore').value) || 2;
 
         const qFileInput = document.getElementById('tmTaskQFile');
         const mFileInput = document.getElementById('tmTaskMFile');
@@ -1296,6 +1315,7 @@ async function submitTaskForm(e) {
             subj: Number(subj),
             exam,
             task_number,
+            max_score,
             question_image_base64: qBase64,
             question_image_name: qName,
             meyar_image_base64: mBase64,
