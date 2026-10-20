@@ -533,6 +533,28 @@
             white-space: nowrap;
         }
 
+        .badge-sub-field {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            letter-spacing: 0.2px;
+            vertical-align: middle;
+        }
+        .badge-sub-field.field-az {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+        .badge-sub-field.field-lit {
+            background: #faf5ff;
+            color: #7e22ce;
+            border: 1px solid #e9d5ff;
+        }
+
         .image-viewport {
             position: relative;
             background: #1e2530;
@@ -850,6 +872,7 @@
         <div class="header-left">
             <h2>
                 <span>Yoxlama Paneli: Sual <span id="questionNum">1</span></span>
+                <span id="headerSubFieldBadge" style="margin-left: 6px;"></span>
                 <span class="badge-total">Cəmi: <%= images.length %> tapşırıq</span>
             </h2>
             
@@ -919,7 +942,7 @@
                             id="tab-<%= idx %>" 
                             class="tab-circle-btn <%= idx === 0 ? 'active' : '' %> <%= isInitiallyScored ? 'scored' : '' %>" 
                             onclick="goToPage(<%= idx %>)"
-                            title="Sual <%= idx + 1 %><%= task ? ' (№' + task.question + ')' : '' %>">
+                            title="Sual <%= idx + 1 %><%= task ? ' (№' + task.question + (task.subField ? ' - ' + task.subField : '') + ')' : '' %>">
                         <%= idx + 1 %>
                     </button>
                 <% }); %>
@@ -1005,12 +1028,22 @@
                     <div class="page-eval-card" 
                          id="eval-card-<%= idx %>" 
                          style="<%= idx === 0 ? 'display: block;' : 'display: none;' %>">
-                        <h3>Sual <%= idx + 1 %><%= task ? ' (№' + task.question + ')' : '' %> Qiymətləndirməsi</h3>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+                            <h3 style="margin-bottom: 0;">Sual <%= idx + 1 %><%= task ? ' (№' + task.question + ')' : '' %> Qiymətləndirməsi</h3>
+                            <% if (task && task.subField) { %>
+                                <span class="badge-sub-field <%= task.subField === 'Ədəbiyyat' ? 'field-lit' : 'field-az' %>">
+                                    <%= task.subField === 'Ədəbiyyat' ? '📖 Ədəbiyyat' : '📘 Azərbaycan dili' %>
+                                </span>
+                            <% } %>
+                        </div>
                         <div class="eval-meta">
                             <span>Fayl: <strong><%= task ? task.file : img.split('/').pop() %></strong></span>
                             <% if (task) { %>
                                 <span>İmtahan: <strong><%= task.exam %></strong></span>
                                 <span>Sual №: <strong><%= task.question %></strong></span>
+                                <% if (task.subField) { %>
+                                    <span>Bölmə: <strong><%= task.subField %></strong></span>
+                                <% } %>
                             <% } %>
                         </div>
 
@@ -1278,6 +1311,17 @@
         currentIndex = index;
 
         if (questionNum) questionNum.textContent = currentIndex + 1;
+
+        const curTask = taskList[currentIndex];
+        const badgeEl = document.getElementById('headerSubFieldBadge');
+        if (badgeEl) {
+            if (curTask && curTask.subField) {
+                const isLit = curTask.subField === 'Ədəbiyyat';
+                badgeEl.innerHTML = `<span class="badge-sub-field ${isLit ? 'field-lit' : 'field-az'}">${isLit ? '📖 Ədəbiyyat' : '📘 Azərbaycan dili'}</span>`;
+            } else {
+                badgeEl.innerHTML = '';
+            }
+        }
 
         const currentCard = document.getElementById(`eval-card-${currentIndex}`);
         const currentTab = document.getElementById(`tab-${currentIndex}`);

@@ -1502,6 +1502,27 @@
             border-color: #b91c1c !important;
             box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
         }
+        .badge-sub-field {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 5px;
+            letter-spacing: 0.2px;
+            vertical-align: middle;
+        }
+        .badge-sub-field.field-az {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+        .badge-sub-field.field-lit {
+            background: #faf5ff;
+            color: #7e22ce;
+            border: 1px solid #e9d5ff;
+        }
         .admin-score-edit-wrap {
             display: inline-flex;
             align-items: center;
@@ -1970,11 +1991,18 @@
                                                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                                                                     <div>
                                                                         <div style="font-weight: 700; color: #0f172a;"><%= e.file_name %></div>
-                                                                        <div style="font-size: 11px; color: #64748b;">İmtahan: <%= e.exam || '-' %>, Sual №: <%= e.question || '-' %></div>
+                                                                        <div style="font-size: 11px; color: #64748b; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                                                            <span>İmtahan: <%= e.exam || '-' %>, Sual №: <%= e.question || '-' %></span>
+                                                                            <% if (e.sub_field) { %>
+                                                                                <span class="badge-sub-field <%= e.sub_field === 'Ədəbiyyat' ? 'field-lit' : 'field-az' %>">
+                                                                                    <%= e.sub_field === 'Ədəbiyyat' ? '📖 Ədəbiyyat' : '📘 Azərbaycan dili' %>
+                                                                                </span>
+                                                                            <% } %>
+                                                                        </div>
                                                                     </div>
                                                                     <button type="button" 
                                                                             class="btn-view-image" 
-                                                                            onclick="openAdminImageModal('<%= e.imagePath || "" %>', '<%= e.questionImage || "" %>', '<%= e.meyarImage || "" %>', 'Sual <%= qIdx + 1 %>: <%= e.file_name %>', 'İmtahan: <%= e.exam || "-" %> | Sual №: <%= e.question || "-" %>', '<%= e.teacherScore %>', '<%= e.realScore %>', '<%= e.comment ? encodeURIComponent(e.comment) : "" %>', '<%= e.realNote ? encodeURIComponent(e.realNote) : "" %>', '<%= s.stage %>', <%= e.id %>, '<%= e.admin_rating || "" %>')" 
+                                                                            onclick="openAdminImageModal('<%= e.imagePath || "" %>', '<%= e.questionImage || "" %>', '<%= e.meyarImage || "" %>', 'Sual <%= qIdx + 1 %>: <%= e.file_name %>', 'İmtahan: <%= e.exam || "-" %> | Sual №: <%= e.question || "-" %><%= e.sub_field ? " | " + e.sub_field : "" %>', '<%= e.teacherScore %>', '<%= e.realScore %>', '<%= e.comment ? encodeURIComponent(e.comment) : "" %>', '<%= e.realNote ? encodeURIComponent(e.realNote) : "" %>', '<%= s.stage %>', <%= e.id %>, '<%= e.admin_rating || "" %>')" 
                                                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                                                         <span>🖼️</span> Bax
                                                                     </button>
@@ -2544,12 +2572,13 @@
                     html += `
                         <div class="task-eval-card ${isChanged ? 'is-changed' : ''}">
                             <div class="task-top-row">
-                                <div class="task-title">
+                                <div class="task-title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                     <span>Sual ${idx + 1} (${ev.file_name})</span>
+                                    ${ev.sub_field ? `<span class="badge-sub-field ${ev.sub_field === 'Ədəbiyyat' ? 'field-lit' : 'field-az'}">${ev.sub_field === 'Ədəbiyyat' ? '📖 Ədəbiyyat' : '📘 Azərbaycan dili'}</span>` : ''}
                                     <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
                                     <button type="button" 
                                             class="btn-view-image" 
-                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}')" 
+                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}${ev.sub_field ? " | " + ev.sub_field : ""}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}')" 
                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                         <span>🖼️</span> Şəkilə bax
                                     </button>
@@ -2617,12 +2646,13 @@
                     html += `
                         <div class="task-eval-card">
                             <div class="task-top-row">
-                                <div class="task-title">
+                                <div class="task-title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                     <span>Sual ${idx + 1} (${ev.file_name})</span>
+                                    ${ev.sub_field ? `<span class="badge-sub-field ${ev.sub_field === 'Ədəbiyyat' ? 'field-lit' : 'field-az'}">${ev.sub_field === 'Ədəbiyyat' ? '📖 Ədəbiyyat' : '📘 Azərbaycan dili'}</span>` : ''}
                                     <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
                                     <button type="button" 
                                             class="btn-view-image" 
-                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}')" 
+                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}${ev.sub_field ? " | " + ev.sub_field : ""}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}')" 
                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                         <span>🖼️</span> Şəkilə bax
                                     </button>

@@ -11,7 +11,7 @@ const app = express();
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
 const SUBJS = {
-    1: 'Azərbaycan dili',
+    1: 'Azərbaycan dili və ədəbiyyat',
     2: 'Riyaziyyat',
     3: 'Rus dili',
     4: 'Fizika',          // Köhnə kodlar üçün
@@ -39,6 +39,7 @@ function getSubjectName(subjId) {
     const num = Number(subjId);
     if (!isNaN(num) && SUBJS[num]) return SUBJS[num];
     if (SUBJS[subjId]) return SUBJS[subjId];
+    if (String(subjId) === 'Azərbaycan dili') return 'Azərbaycan dili və ədəbiyyat';
     return `Fənn ${subjId}`;
 }
 
@@ -169,6 +170,15 @@ async function initDatabase() {
             console.warn('admin_rating sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
         }
 
+        try {
+            const [cols] = await db.query("SHOW COLUMNS FROM exam_evaluations LIKE 'sub_field'");
+            if (cols.length === 0) {
+                await db.query("ALTER TABLE exam_evaluations ADD COLUMN sub_field VARCHAR(50) DEFAULT NULL AFTER task_order");
+            }
+        } catch (colErr) {
+            console.warn('exam_evaluations sub_field sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
+        }
+
         await db.query(`
             CREATE TABLE IF NOT EXISTS exam_drafts (
                 id INT AUTO_INCREMENT PRIMARY KEY,
@@ -223,6 +233,15 @@ async function initDatabase() {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `);
 
+        try {
+            const [cols] = await db.query("SHOW COLUMNS FROM student_works LIKE 'sub_field'");
+            if (cols.length === 0) {
+                await db.query("ALTER TABLE student_works ADD COLUMN sub_field VARCHAR(50) DEFAULT NULL AFTER subj");
+            }
+        } catch (colErr) {
+            console.warn('student_works sub_field sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
+        }
+
         await syncDatabaseSqlSafely(false);
 
         console.log('MySQL cədvəlləri hazırdır.');
@@ -263,8 +282,10 @@ async function syncDatabaseSqlSafely(forceSyncWorks = false) {
 
             const [chemCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 12');
             const [bioCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 10');
+            const [azCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 1');
             const hasChemWorks = !forceSyncWorks && (chemCountRows[0]?.cnt || 0) >= 124;
             const hasBioWorks = !forceSyncWorks && (bioCountRows[0]?.cnt || 0) >= 110;
+            const hasAzWorks = !forceSyncWorks && (azCountRows[0]?.cnt || 0) >= 250;
 
             for (const stmt of statements) {
                 // Heç bir halda markers14 cədvəlindən müəllimləri silmə (Linux-da işləmiş müəllimlər qorunsun)
@@ -275,6 +296,9 @@ async function syncDatabaseSqlSafely(forceSyncWorks = false) {
                     continue;
                 }
                 if (hasBioWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(18, 10, '1'")) {
+                    continue;
+                }
+                if (hasAzWorks && /^INSERT\s+INTO\s+student_works/i.test(stmt) && (stmt.includes(", 1, 'Azərbaycan dili'") || stmt.includes(", 1, 'Ədəbiyyat'"))) {
                     continue;
                 }
                 try {
@@ -564,6 +588,7 @@ function getTaskEtalon(fileName, subj, aid, exam, question, stage) {
                 subj: sw.subj,
                 exam: sw.exam,
                 question: sw.task_number,
+                sub_field: sw.sub_field || null,
                 aid: sw.pupil_code
             };
         }
@@ -874,6 +899,7 @@ function buildTaskFromFilename(file, urlPrefix, user) {
         exam: exam,
         question: question,
         qIndex: qIndex,
+        subField: (sw && sw.sub_field) ? sw.sub_field : (etalon.sub_field || null),
         meyarImage: meyarImage,
         questionImage: questionImage,
         realScore: etalon.result || '',
@@ -1276,22 +1302,42 @@ app.get('/exam', async (request, response) => {
                     urlPrefix = '/public/image_data/1';
                 }
 
-                let workFiles = [];
-                try {
-                    const [swRows] = await db.query(
-                        'SELECT file_name FROM student_works WHERE subj = ? AND stage = 1',
-                        [user.SUBJ || 9]
-                    );
-                    if (swRows.length > 0) {
-                        workFiles = swRows.map(r => r.file_name);
+                let selectedFiles = [];
+                if (Number(user.SUBJ) === 1) {
+                    // Azərbaycan dili və ədəbiyyat üçün xüsusi bölgü: 4 az dili + 1 ədəbiyyat (cəmi 5 tapşırıq)
+                    try {
+                        const [azRows] = await db.query(
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 1 AND (sub_field = 'Azərbaycan dili' OR sub_field IS NULL)"
+                        );
+                        const [litRows] = await db.query(
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 1 AND sub_field = 'Ədəbiyyat'"
+                        );
+                        const sampledAz = getRandomSample(azRows.map(r => r.file_name), 4);
+                        const sampledLit = getRandomSample(litRows.map(r => r.file_name), 1);
+                        selectedFiles = [...sampledAz, ...sampledLit];
+                    } catch (e) {
+                        console.error('Subj 1 stage 1 task selection error:', e);
                     }
-                } catch (e) {}
-
-                if (workFiles.length === 0 && fsSync.existsSync(folder1)) {
-                    workFiles = (await fs.readdir(folder1)).filter(f => f.toLowerCase().endsWith('.jpg'));
                 }
 
-                const selectedFiles = getRandomSample(workFiles, 5);
+                if (selectedFiles.length === 0) {
+                    let workFiles = [];
+                    try {
+                        const [swRows] = await db.query(
+                            'SELECT file_name FROM student_works WHERE subj = ? AND stage = 1',
+                            [user.SUBJ || 9]
+                        );
+                        if (swRows.length > 0) {
+                            workFiles = swRows.map(r => r.file_name);
+                        }
+                    } catch (e) {}
+
+                    if (workFiles.length === 0 && fsSync.existsSync(folder1)) {
+                        workFiles = (await fs.readdir(folder1)).filter(f => f.toLowerCase().endsWith('.jpg'));
+                    }
+
+                    selectedFiles = getRandomSample(workFiles, 5);
+                }
 
                 tasks = selectedFiles.map(file => buildTaskFromFilename(file, urlPrefix, user));
                 request.session.activeTasks = { stage: 1, part: 1, tasks };
@@ -1345,22 +1391,42 @@ app.get('/exam', async (request, response) => {
                     urlPrefix = `/public/image_data/2/${user.SUBJ || '9'}`;
                 }
 
-                let workFiles = [];
-                try {
-                    const [swRows] = await db.query(
-                        'SELECT file_name FROM student_works WHERE subj = ? AND stage = 2',
-                        [user.SUBJ || 9]
-                    );
-                    if (swRows.length > 0) {
-                        workFiles = swRows.map(r => r.file_name);
+                let selectedFiles = [];
+                if (Number(user.SUBJ) === 1) {
+                    // Azərbaycan dili və ədəbiyyat üçün xüsusi bölgü: 20 az dili + 5 ədəbiyyat (cəmi 25 tapşırıq)
+                    try {
+                        const [azRows] = await db.query(
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 2 AND (sub_field = 'Azərbaycan dili' OR sub_field IS NULL)"
+                        );
+                        const [litRows] = await db.query(
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 2 AND sub_field = 'Ədəbiyyat'"
+                        );
+                        const sampledAz = getRandomSample(azRows.map(r => r.file_name), 20);
+                        const sampledLit = getRandomSample(litRows.map(r => r.file_name), 5);
+                        selectedFiles = [...sampledAz, ...sampledLit];
+                    } catch (e) {
+                        console.error('Subj 1 stage 2 task selection error:', e);
                     }
-                } catch (e) {}
-
-                if (workFiles.length === 0 && fsSync.existsSync(folder2)) {
-                    workFiles = (await fs.readdir(folder2)).filter(f => f.toLowerCase().endsWith('.jpg'));
                 }
 
-                const selectedFiles = getRandomSample(workFiles, 25);
+                if (selectedFiles.length === 0) {
+                    let workFiles = [];
+                    try {
+                        const [swRows] = await db.query(
+                            'SELECT file_name FROM student_works WHERE subj = ? AND stage = 2',
+                            [user.SUBJ || 9]
+                        );
+                        if (swRows.length > 0) {
+                            workFiles = swRows.map(r => r.file_name);
+                        }
+                    } catch (e) {}
+
+                    if (workFiles.length === 0 && fsSync.existsSync(folder2)) {
+                        workFiles = (await fs.readdir(folder2)).filter(f => f.toLowerCase().endsWith('.jpg'));
+                    }
+
+                    selectedFiles = getRandomSample(workFiles, 25);
+                }
 
                 tasks = selectedFiles.map(file => buildTaskFromFilename(file, urlPrefix, user));
                 request.session.activeTasks = { stage: 2, part: 1, tasks };
@@ -1492,11 +1558,13 @@ app.post('/api/finish-exam', async (request, response) => {
             const enc = getTaskEtalon(ev.fileName, user.SUBJ || 9, aid, ev.exam, ev.question, examStage);
             const encResult = (enc.result !== undefined && enc.result !== '') ? formatScoreValue(enc.result) : (ev.encoderResult ? formatScoreValue(ev.encoderResult) : null);
             const encNote = (enc.note !== undefined && enc.note !== '') ? enc.note : (ev.encoderNote || null);
+            const sw = findStudentWorkByFile(ev.fileName, user.SUBJ || 9, examStage);
+            const subField = (sw && sw.sub_field) ? sw.sub_field : (enc.sub_field || ev.subField || null);
 
             await db.query(
                 `INSERT INTO exam_evaluations 
-                 (session_id, marker_fin, marker_saa, stage, part, task_order, aid, file_name, exam, question, score, comment, initial_comment, encoder_note, encoder_result)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 (session_id, marker_fin, marker_saa, stage, part, task_order, sub_field, aid, file_name, exam, question, score, comment, initial_comment, encoder_note, encoder_result)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     sessionId,
                     user.FIN,
@@ -1504,6 +1572,7 @@ app.post('/api/finish-exam', async (request, response) => {
                     examStage,
                     examPart,
                     ev.pageNumber || (i + 1),
+                    subField,
                     aid,
                     ev.fileName || '',
                     ev.exam || '',
@@ -1767,9 +1836,12 @@ app.get('/admin', requireAdmin, async (request, response) => {
 
             const t = teacherMap[ev.marker_fin] || { SAA: ev.marker_saa || ev.marker_fin, FIN: ev.marker_fin, SUBJ: 9 };
             const imgInfo = resolveTaskImages(ev.file_name, ev.stage, t.SUBJ || 9);
+            const swWork = findStudentWorkByFile(ev.file_name, t.SUBJ || 9, ev.stage);
+            const subField = ev.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '';
 
             evalsBySession[ev.session_id].push({
                 ...ev,
+                sub_field: subField,
                 aid,
                 realScore,
                 realNote,
@@ -2042,6 +2114,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
 
             evalsBySession[ev.session_id].push({
                 ...ev,
+                sub_field: ev.sub_field || (findStudentWorkByFile(ev.file_name, teacherSubj, ev.stage)?.sub_field) || '',
                 aid,
                 realScore,
                 realNote,
@@ -2114,6 +2187,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                     'Müəllimin S.A.A.': t.SAA,
                     'Mərhələ / Hissə': stageLabel,
                     'Sual №': e.task_order,
+                    'Bölmə / Sahə': e.sub_field || (findStudentWorkByFile(e.file_name, t.SUBJ || 9, s.stage)?.sub_field) || '',
                     'Yazı İşi (Fayl)': e.file_name,
                     'AID': e.aid,
                     'İmtahan №': e.exam || '',
@@ -2258,8 +2332,10 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             const teacherScore = formatScoreValue(e.score || '');
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
             const imgInfo = resolveTaskImages(e.file_name, 1, teacher.SUBJ || 9);
+            const swWork = findStudentWorkByFile(e.file_name, teacher.SUBJ || 9, 1);
             return {
                 ...e,
+                sub_field: e.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '',
                 aid,
                 realScore,
                 realNote,
@@ -2288,8 +2364,10 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             const scoreChanged = formatScoreValue(initialScore) !== formatScoreValue(e.score);
             if (commentChanged || scoreChanged) hasChanges = true;
             const imgInfo = resolveTaskImages(e.file_name, 1, teacher.SUBJ || 9);
+            const swWork = findStudentWorkByFile(e.file_name, teacher.SUBJ || 9, 1);
             return {
                 ...e,
+                sub_field: e.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '',
                 aid,
                 realScore,
                 realNote,
@@ -2317,8 +2395,10 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             const teacherScore = formatScoreValue(e.score || '');
             const isScoreMatch = (teacherScore !== '' && realScore !== '' && teacherScore === realScore);
             const imgInfo = resolveTaskImages(e.file_name, 2, teacher.SUBJ || 9);
+            const swWork = findStudentWorkByFile(e.file_name, teacher.SUBJ || 9, 2);
             return {
                 ...e,
+                sub_field: e.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '',
                 aid,
                 realScore,
                 realNote,
@@ -2346,8 +2426,10 @@ app.get('/admin/teacher/:fin', requireAdmin, async (request, response) => {
             const scoreChanged = formatScoreValue(initialScore) !== formatScoreValue(e.score);
             if (commentChanged || scoreChanged) hasChanges = true;
             const imgInfo = resolveTaskImages(e.file_name, 2, teacher.SUBJ || 9);
+            const swWork = findStudentWorkByFile(e.file_name, teacher.SUBJ || 9, 2);
             return {
                 ...e,
+                sub_field: e.sub_field || (swWork && swWork.sub_field) || (enc && enc.sub_field) || '',
                 aid,
                 realScore,
                 realNote,
