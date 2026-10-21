@@ -366,6 +366,9 @@ async function syncDatabaseSqlSafely(forceSyncWorks = false) {
     }
 }
 
+// Qlobal konfiqurasiya versiyası (Maksimum bal və ya şəkillər dəyişdikdə açıq imtahanların avtomatik refresh edilməsi üçün)
+let globalExamConfigVersion = Date.now();
+
 // In-memory exam_tasks map
 let examTasksMap = {};
 async function refreshExamTasksMap() {
@@ -376,6 +379,7 @@ async function refreshExamTasksMap() {
             map[`${r.subj}_${r.exam}_${r.task_number}`] = r;
         }
         examTasksMap = map;
+        globalExamConfigVersion = Date.now();
     } catch (e) {
         examTasksMap = {};
     }
@@ -414,6 +418,7 @@ async function refreshStudentWorksMap() {
             map[lowerBname] = r;
         }
         studentWorksMap = map;
+        globalExamConfigVersion = Date.now();
     } catch (e) {
         studentWorksMap = {};
         studentWorksCount = 0;
@@ -768,6 +773,9 @@ async function recalculateAllEvaluationsByEtalon(allowedSubjs = null, syncSqlFil
         console.warn('Qaralamaların etalon yenilənməsi xəbərdarlığı:', dErr.message);
     }
 
+    await syncAllActiveDrafts();
+    globalExamConfigVersion = Date.now();
+
     return {
         sqlWorksCount: studentWorksCount,
         totalEvaluationsChecked: checkedCount,
@@ -1051,6 +1059,121 @@ function resolveTaskImages(fileName, stage, subj = 9) {
     };
 }
 
+// Tapşırığı hər zaman bazadakı və keşdəki ən son konfiqurasiya ilə (yeni max_bal, yeni meyar şəkli, sual şəkli və yazı işi şəkli) zənginləşdirən funksiya
+function enrichTaskWithLatestMetadata(task, userSubj = null, stage = 1) {
+    if (!task) return task;
+    const fileName = task.file || (task.path ? task.path.split('/').pop().split('\\').pop() : '');
+    let cleanFileName = String(fileName || '').trim();
+    try { cleanFileName = decodeURIComponent(cleanFileName); } catch (e) {}
+
+    const sw = findStudentWorkByFile(cleanFileName, userSubj, stage);
+
+    let resolvedSubj = sw ? sw.subj : null;
+    if (!resolvedSubj && userSubj) resolvedSubj = userSubj;
+    const subjKey = String(resolvedSubj || '9');
+
+    const exam = sw ? String(sw.exam) : String(task.exam || '214');
+    const question = sw ? String(sw.task_number) : String(task.question || '58');
+    const taskAid = String((sw && sw.pupil_code) ? sw.pupil_code : (task.oldname || task.aid || (cleanFileName ? cleanFileName.split('_')[0] : '')));
+    const qIndex = (question === '58') ? 1 : (question === '59') ? 2 : (question === '60') ? 3 : (parseInt(question, 10) || 1);
+
+    const stageVal = (sw && sw.stage) ? sw.stage : (stage || 1);
+    const imgInfo = resolveTaskImages(cleanFileName, stageVal, subjKey);
+
+    let finalPath = '';
+    if (imgInfo.fileExistsOnDisk && imgInfo.actualImagePath) {
+        finalPath = imgInfo.actualImagePath;
+    } else if (sw && sw.image_path) {
+        finalPath = sw.image_path;
+    } else if (task.path) {
+        finalPath = task.path;
+    }
+
+    const cachedTask = examTasksMap[`${subjKey}_${exam}_${question}`];
+    let meyarImage = (cachedTask && cachedTask.meyar_image) ? cachedTask.meyar_image : imgInfo.meyarImage;
+    let questionImage = (cachedTask && cachedTask.question_image) ? cachedTask.question_image : imgInfo.questionImage;
+
+    if (!meyarImage) {
+        const meyarFolder = path.join(__dirname, 'public', 'image_meyar', subjKey, String(exam));
+        const meyarFile = getMatchingFile(meyarFolder, qIndex, question);
+        meyarImage = meyarFile ? `/public/image_meyar/${subjKey}/${exam}/${encodeURIComponent(meyarFile)}` : (task.meyarImage || '/public/image_meyar/1.jpg');
+    }
+    if (!questionImage) {
+        const qFolder = path.join(__dirname, 'public', 'image_question', subjKey, String(exam));
+        const qFile = getMatchingFile(qFolder, qIndex, question);
+        questionImage = qFile ? `/public/image_question/${subjKey}/${exam}/${encodeURIComponent(qFile)}` : (task.questionImage || '/public/image_question/sual_Страница_1.jpg');
+    }
+
+    const taskMaxScore = (cachedTask && cachedTask.max_score !== undefined && cachedTask.max_score !== null)
+        ? Number(cachedTask.max_score)
+        : ((sw && sw.max_score !== undefined && sw.max_score !== null) ? Number(sw.max_score) : (task.maxScore !== undefined && task.maxScore !== null ? Number(task.maxScore) : 2));
+
+    const etalon = getTaskEtalon(cleanFileName, subjKey, taskAid, exam, question, stageVal);
+
+    return {
+        ...task,
+        file: cleanFileName || task.file,
+        oldname: taskAid,
+        path: finalPath,
+        exam: exam,
+        question: question,
+        qIndex: qIndex,
+        maxScore: taskMaxScore,
+        subField: (sw && sw.sub_field) ? sw.sub_field : (etalon.sub_field || task.subField || null),
+        meyarImage: meyarImage,
+        questionImage: questionImage,
+        realScore: (etalon.result !== undefined && etalon.result !== null && etalon.result !== '') ? String(etalon.result) : (task.realScore || ''),
+        etalonNote: (etalon.note !== undefined && etalon.note !== null) ? etalon.note : (task.etalonNote || '')
+    };
+}
+
+// Bütün aktiv qaralamalardakı tapşırıqları yeni max_bal və şəkillərlə dərhal sinxronlaşdıran funksiya
+async function syncAllActiveDrafts() {
+    try {
+        const [teachers] = await db.query('SELECT FIN, SAA, SUBJ FROM markers14');
+        const teacherMap = {};
+        for (const t of teachers) teacherMap[t.FIN] = t;
+
+        const [drafts] = await db.query('SELECT id, marker_fin, stage, part, draft_data FROM exam_drafts');
+        for (const draft of drafts) {
+            let draftData = draft.draft_data;
+            if (typeof draftData === 'string') {
+                try { draftData = JSON.parse(draftData); } catch (e) {}
+            }
+            if (!draftData || !Array.isArray(draftData.tasks) || draftData.tasks.length === 0) continue;
+
+            const teacherSubj = teacherMap[draft.marker_fin] ? Number(teacherMap[draft.marker_fin].SUBJ) : 9;
+            let modified = false;
+
+            for (let i = 0; i < draftData.tasks.length; i++) {
+                const oldT = draftData.tasks[i];
+                const newT = enrichTaskWithLatestMetadata(oldT, teacherSubj, draft.stage);
+                if (
+                    oldT.maxScore !== newT.maxScore ||
+                    oldT.meyarImage !== newT.meyarImage ||
+                    oldT.questionImage !== newT.questionImage ||
+                    oldT.path !== newT.path ||
+                    oldT.subField !== newT.subField ||
+                    oldT.realScore !== newT.realScore ||
+                    oldT.etalonNote !== newT.etalonNote
+                ) {
+                    draftData.tasks[i] = newT;
+                    modified = true;
+                }
+            }
+
+            if (modified) {
+                await db.query('UPDATE exam_drafts SET draft_data = ? WHERE id = ?', [
+                    JSON.stringify(draftData),
+                    draft.id
+                ]);
+            }
+        }
+    } catch (err) {
+        console.warn('syncAllActiveDrafts xətası:', err.message);
+    }
+}
+
 app.get('/', (request, response) => {
     response.redirect('/login');
 });
@@ -1283,29 +1406,18 @@ app.get('/exam', async (request, response) => {
         // Əgər qaralamada artıq bu istifadəçiyə təyin edilmiş tapşırıqlar varsa, onları bərpa edirik (çıxıb-girəndə suallar dəyişməsin!)
         if (draftData && draftData.tasks && Array.isArray(draftData.tasks) && draftData.tasks.length > 0) {
             tasks = draftData.tasks.map(t => {
-                const fileName = t.file || (t.path ? t.path.split('/').pop() : '');
-                const taskAid = String(t.oldname || t.aid || (fileName ? fileName.split('_')[0] : ''));
-                const sw = findStudentWorkByFile(fileName, user.SUBJ, stage);
-                const resolved = resolveTaskImages(fileName, stage, sw ? sw.subj : (user.SUBJ || 9));
-                const realPath = (resolved.fileExistsOnDisk && resolved.actualImagePath) 
-                    ? resolved.actualImagePath 
-                    : ((sw && sw.image_path) ? sw.image_path : t.path);
-
+                const enriched = enrichTaskWithLatestMetadata(t, user.SUBJ, stage);
                 let encoderNote = t.encoderNote || '';
                 let encoderResult = t.encoderResult || '';
 
                 if (part === 2) {
-                    const enc = getTaskEtalon(fileName, user.SUBJ || 9, taskAid, t.exam, t.question, stage);
+                    const enc = getTaskEtalon(enriched.file, user.SUBJ || 9, enriched.oldname, enriched.exam, enriched.question, stage);
                     encoderNote = (enc.note !== undefined && enc.note !== null && enc.note !== '') ? enc.note : (t.encoderNote || '');
                     encoderResult = (enc.result !== undefined && enc.result !== null && enc.result !== '') ? formatScoreValue(enc.result) : formatScoreValue(t.encoderResult || '');
                 }
 
                 return {
-                    ...t,
-                    file: fileName || t.file,
-                    path: realPath || t.path,
-                    meyarImage: resolved.meyarImage || t.meyarImage,
-                    questionImage: resolved.questionImage || t.questionImage,
+                    ...enriched,
                     encoderNote,
                     encoderResult
                 };
@@ -1495,6 +1607,11 @@ app.get('/exam', async (request, response) => {
             return response.redirect('/dashboard');
         }
 
+        if (tasks && tasks.length > 0) {
+            tasks = tasks.map(t => enrichTaskWithLatestMetadata(t, user.SUBJ, stage));
+            request.session.activeTasks = { stage, part, tasks };
+        }
+
         const allPaths = tasks.map(t => t.path);
 
         response.render('exam-page', {
@@ -1505,6 +1622,7 @@ app.get('/exam', async (request, response) => {
             user: user,
             draftData: draftData,
             lastResetTime: lastResetTime,
+            examConfigVersion: globalExamConfigVersion,
             meyarImage: tasks[0] ? tasks[0].meyarImage : '/public/image_meyar/1.jpg',
             questionImage: tasks[0] ? tasks[0].questionImage : '/public/image_question/sual_Страница_1.jpg'
         });
@@ -1530,6 +1648,13 @@ app.post('/api/save-draft', async (request, response) => {
             return response.status(400).json({ success: false, message: 'Qaralama məlumatı boşdur.' });
         }
 
+        if (draftData.tasks && Array.isArray(draftData.tasks)) {
+            draftData.tasks = draftData.tasks.map(t => enrichTaskWithLatestMetadata(t, user.SUBJ, examStage));
+            if (request.session.activeTasks && request.session.activeTasks.stage === examStage && request.session.activeTasks.part === examPart) {
+                request.session.activeTasks.tasks = draftData.tasks;
+            }
+        }
+
         const jsonStr = JSON.stringify(draftData);
 
         await db.query(`
@@ -1546,6 +1671,46 @@ app.post('/api/save-draft', async (request, response) => {
         console.error('Qaralama saxlanılarkən xəta:', err);
         response.status(500).json({ success: false, message: 'Məlumatı yadda saxlamaq mümkün olmadı. Zəhmət olmasa yenidən cəhd edin.' });
     }
+});
+
+// Açıq imtahanların canlı yenilənmə statusunu (yeni max_bal, şəkillər, sıfırlanma) yoxlayan endpoint
+app.get('/api/exam-live-status', async (request, response) => {
+    const user = request.session.user;
+    if (!user) {
+        return response.json({ authenticated: false });
+    }
+
+    const clientVersion = Number(request.query.version) || 0;
+    const stage = parseInt(request.query.stage, 10) || 1;
+    const part = parseInt(request.query.part, 10) || 1;
+    const clientLoadTime = Number(request.query.loadTime) || 0;
+
+    // 1. İmtahan sıfırlanıb-sıfırlanmadığını yoxlayırıq
+    try {
+        const [resets] = await db.query(
+            "SELECT reset_at FROM exam_resets WHERE marker_fin = ? OR marker_fin = '__ALL__' ORDER BY reset_at DESC LIMIT 1",
+            [user.FIN]
+        );
+        if (resets.length > 0) {
+            const resetTime = new Date(resets[0].reset_at).getTime();
+            if (clientLoadTime && resetTime > clientLoadTime) {
+                return response.json({
+                    authenticated: true,
+                    wasReset: true,
+                    message: 'İmtahan administrator tərəfindən sıfırlanmışdır.'
+                });
+            }
+        }
+    } catch (e) {}
+
+    // 2. Maksimum bal, tapşırıq və ya şəkillərin yenilənməsini yoxlayırıq
+    const needsRefresh = (clientVersion > 0 && globalExamConfigVersion > clientVersion);
+
+    return response.json({
+        authenticated: true,
+        needsRefresh: needsRefresh,
+        serverVersion: globalExamConfigVersion
+    });
 });
 
 // Qiymətləndirmə nəticələrinin təsdiqlənməsi
@@ -2523,6 +2688,13 @@ app.post('/admin/api/reset', requireAdmin, async (request, response) => {
                     await db.query('DELETE FROM exam_evaluations WHERE marker_fin IN (?)', [fins]);
                     await db.query('DELETE FROM exam_sessions WHERE marker_fin IN (?)', [fins]);
                     await db.query('DELETE FROM exam_drafts WHERE marker_fin IN (?)', [fins]);
+                    for (const f of fins) {
+                        await db.query(`
+                            INSERT INTO exam_resets (marker_fin, reset_at)
+                            VALUES (?, CURRENT_TIMESTAMP)
+                            ON DUPLICATE KEY UPDATE reset_at = CURRENT_TIMESTAMP
+                        `, [f]);
+                    }
                 }
                 console.log(`Admin (${adminUser}) öz fənləri üzrə imtahan nəticələrini sıfırladı.`);
                 return response.json({
@@ -3153,6 +3325,9 @@ app.post('/admin/api/upload-encoder', requireAdmin, async (request, response) =>
             console.warn('Qaralamalar yenilənərkən xəbərdarlıq:', dErr.message);
         }
 
+        await syncAllActiveDrafts();
+        globalExamConfigVersion = Date.now();
+
         console.log(`Admin etalon məlumatlarını yenilədi: ${validCount} tapşırıq qəbul edildi, ${skippedNoImage.length} şəkil tapılmadığı üçün ötürüldü, ${dbRowsUpdated} bazada qiymətləndirmə qeydi yeniləndi.`);
 
         return response.json({
@@ -3338,7 +3513,9 @@ app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, 
 
             await refreshExamTasksMap();
             await refreshStudentWorksMap();
-            return response.json({ success: true, message: `Tapşırıq uğurla yeniləndi! Maksimum bal (${numMaxScore}) bu tapşırığın bütün yazı işlərinə tətbiq edildi.` });
+            await syncAllActiveDrafts();
+            globalExamConfigVersion = Date.now();
+            return response.json({ success: true, message: `Tapşırıq uğurla yeniləndi! Maksimum bal (${numMaxScore}) bu tapşırığın bütün yazı işlərinə və aktiv imtahanlara tətbiq edildi.` });
         } else {
             if (!question_image || !meyar_image) {
                 return response.status(400).json({ success: false, message: 'Yeni tapşırıq üçün həm sual şərti, həm də meyar şəkli yüklənməlidir.' });
@@ -3360,6 +3537,8 @@ app.post('/api/tasks-manager/task/save', requireAdminOrTeacher, async (request, 
 
             await refreshExamTasksMap();
             await refreshStudentWorksMap();
+            await syncAllActiveDrafts();
+            globalExamConfigVersion = Date.now();
             return response.json({ success: true, message: `Yeni tapşırıq uğurla əlavə edildi (Maksimum bal: ${numMaxScore})!` });
         }
     } catch (err) {
@@ -3384,6 +3563,8 @@ app.post('/api/tasks-manager/task/delete', requireAdminOrTeacher, async (request
 
         await db.query('DELETE FROM exam_tasks WHERE id = ?', [id]);
         await refreshExamTasksMap();
+        await syncAllActiveDrafts();
+        globalExamConfigVersion = Date.now();
         return response.json({ success: true, message: 'Tapşırıq uğurla silindi.' });
     } catch (err) {
         console.error('/api/tasks-manager/task/delete xətası:', err);
@@ -3479,6 +3660,8 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
             });
 
             await refreshStudentWorksMap();
+            await syncAllActiveDrafts();
+            globalExamConfigVersion = Date.now();
             return response.json({ success: true, message: 'Yoxlama işi uğurla yeniləndi!' });
         } else {
             if (!image_base64) {
@@ -3499,6 +3682,8 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
             });
 
             await refreshStudentWorksMap();
+            await syncAllActiveDrafts();
+            globalExamConfigVersion = Date.now();
             return response.json({ success: true, message: 'Yeni yoxlama işi uğurla əlavə edildi!' });
         }
     } catch (err) {
@@ -3531,6 +3716,8 @@ app.post('/api/tasks-manager/work/delete', requireAdminOrTeacher, async (request
 
         syncWorkWithEncoderExcel('delete', work);
         await refreshStudentWorksMap();
+        await syncAllActiveDrafts();
+        globalExamConfigVersion = Date.now();
         return response.json({ success: true, message: 'Yoxlama işi uğurla silindi.' });
     } catch (err) {
         console.error('/api/tasks-manager/work/delete xətası:', err);

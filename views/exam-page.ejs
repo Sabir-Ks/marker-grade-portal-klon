@@ -1164,6 +1164,8 @@
     const userFin = "<%= user.FIN %>";
     const serverDraftData = <%- (typeof draftData !== 'undefined' && draftData) ? JSON.stringify(draftData) : 'null' %>;
     const serverLastResetTime = <%= (typeof lastResetTime !== 'undefined' && lastResetTime) ? lastResetTime : 0 %>;
+    const currentExamConfigVersion = <%= (typeof examConfigVersion !== 'undefined' && examConfigVersion) ? examConfigVersion : 0 %>;
+    const pageLoadTime = Date.now();
     const draftStorageKey = `dim_exam_draft_${userFin}_${currentStage}_${currentPart}`;
     const imageList = JSON.parse('<%- JSON.stringify(images) %>');
     const rawTasks = <%- (typeof tasks !== 'undefined' && tasks) ? JSON.stringify(tasks) : 'null' %>;
@@ -1284,6 +1286,11 @@
         }
 
         if (imgElement) {
+            let displaySrc = targetSrc;
+            if (displaySrc && currentExamConfigVersion) {
+                const sep = displaySrc.includes('?') ? '&' : '?';
+                displaySrc = `${displaySrc}${sep}v=${currentExamConfigVersion}`;
+            }
             imgElement.onerror = function() {
                 try {
                     const dec = decodeURI(targetSrc);
@@ -1293,7 +1300,7 @@
                     }
                 } catch(e) {}
             };
-            imgElement.src = targetSrc;
+            imgElement.src = displaySrc;
         }
         if (currentImageLabel) {
             currentImageLabel.textContent = labelText;
@@ -1606,7 +1613,14 @@
             Object.keys(draft.scores).forEach(key => {
                 const sel = document.getElementById(key);
                 if (sel && draft.scores[key] !== '') {
-                    sel.value = draft.scores[key];
+                    const val = String(draft.scores[key]);
+                    const optionExists = Array.from(sel.options).some(o => o.value === val);
+                    if (optionExists) {
+                        sel.value = val;
+                    } else if (sel.options.length > 1) {
+                        // Əgər bal azaldılıbsa, ən böyük mövcud bala uyğunlaşdır
+                        sel.value = sel.options[sel.options.length - 1].value;
+                    }
                     const pIdx = parseInt(key.replace('score_', ''), 10) - 1;
                     if (!isNaN(pIdx)) onScoreChange(pIdx);
                 }
@@ -1855,12 +1869,183 @@
         updateTasksProgress();
     }
 
+    // ==================== CANLI SİNXRONİZASİYA VƏ AVTOMATİK REFRESH ====================
+    let isAutoRefreshing = false;
+
+    // Cari form məlumatlarını (seçilmiş ballar və yazılmış rəylər) heç nə itirilmədən toplamaq
+    function collectCurrentFormState() {
+        let existingDraft = {
+            stage: currentStage,
+            part: currentPart,
+            timestamp: new Date().toISOString(),
+            scores: {},
+            comments: {},
+            tasks: taskList
+        };
+        try {
+            const localStr = localStorage.getItem(draftStorageKey);
+            if (localStr) {
+                const parsed = JSON.parse(localStr);
+                if (parsed && typeof parsed === 'object') {
+                    existingDraft = Object.assign(existingDraft, parsed);
+                    existingDraft.scores = Object.assign({}, parsed.scores || {});
+                    existingDraft.comments = Object.assign({}, parsed.comments || {});
+                }
+            }
+        } catch (e) {}
+
+        for (let i = 1; i <= totalPages; i++) {
+            const sel = document.getElementById(`score_${i}`);
+            const txt = document.getElementById(`comment_${i}`);
+            if (sel && sel.value !== '') {
+                existingDraft.scores[`score_${i}`] = sel.value;
+            }
+            if (txt && txt.value !== '') {
+                existingDraft.comments[`comment_${i}`] = txt.value;
+            }
+        }
+        existingDraft.timestamp = new Date().toISOString();
+        return existingDraft;
+    }
+
+    // Bütün cari vəziyyəti localStorage və serverə təcili yazmaq
+    function persistCurrentStateBeforeRefresh() {
+        try {
+            const draft = collectCurrentFormState();
+            localStorage.setItem(draftStorageKey, JSON.stringify(draft));
+            sessionStorage.setItem('dim_exam_active_index', String(currentIndex));
+            sessionStorage.setItem('dim_exam_active_mode', currentMode);
+            sessionStorage.setItem('dim_exam_just_synced', 'true');
+
+            // Serverə də asinxron göndəririk ki, MySQL bazasındakı qaralama da qorunsun
+            const payload = JSON.stringify({ stage: currentStage, part: currentPart, draftData: draft });
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon('/api/save-draft', new Blob([payload], { type: 'application/json' }));
+            } else {
+                fetch('/api/save-draft', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: payload
+                }).catch(() => {});
+            }
+        } catch (e) {
+            console.warn('Yeniləmədən öncə qaralamanı saxlama xətası:', e);
+        }
+    }
+
+    // Canlı yenilənmə bildirişi (Toast)
+    function showLiveSyncToast(message, isSuccess = false) {
+        let toast = document.getElementById('examLiveSyncToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'examLiveSyncToast';
+            toast.style.cssText = `
+                position: fixed;
+                top: 24px;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 99999;
+                padding: 12px 24px;
+                border-radius: 10px;
+                font-size: 14px;
+                font-weight: 700;
+                box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                transition: all 0.3s ease;
+            `;
+            document.body.appendChild(toast);
+        }
+        toast.style.background = isSuccess ? '#15803d' : '#1e40af';
+        toast.style.color = '#ffffff';
+        toast.innerHTML = message;
+        toast.style.display = 'flex';
+    }
+
+    // Açıq imtahanların avtomatik refresh və sinxronizasiyasını yoxlayan dövr
+    async function checkExamLiveStatus() {
+        if (isAutoRefreshing) return;
+        try {
+            const url = `/api/exam-live-status?version=${currentExamConfigVersion}&stage=${currentStage}&part=${currentPart}&loadTime=${pageLoadTime}`;
+            const res = await fetch(url);
+            if (!res.ok) return;
+            const data = await res.json();
+
+            if (data.wasReset) {
+                isAutoRefreshing = true;
+                try {
+                    localStorage.removeItem(draftStorageKey);
+                    for (let i = localStorage.length - 1; i >= 0; i--) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith(`dim_exam_draft_${userFin}`)) {
+                            localStorage.removeItem(k);
+                        }
+                    }
+                } catch (e) {}
+                alert(data.message || 'İmtahan administrator tərəfindən sıfırlanmışdır. Səhifə yenilənir...');
+                window.location.reload();
+                return;
+            }
+
+            if (data.needsRefresh) {
+                isAutoRefreshing = true;
+                persistCurrentStateBeforeRefresh();
+                showLiveSyncToast('🔄 <strong>Məlumatlar yeniləndi:</strong> Maksimum bal və ya şəkillər administrator tərəfindən dəyişdirildi. İmtahan səhifəsi yenilənir...', false);
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            }
+        } catch (err) {
+            // Şəbəkə problemi olarsa mane olmuruq
+        }
+    }
+
+    // Hər 3 saniyədən bir arxa fonda canlı yoxlama aparılır
+    setInterval(checkExamLiveStatus, 3000);
+
+    // Brauzer tabına qayıtdıqda da dərhal yoxla
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            checkExamLiveStatus();
+        }
+    });
+
     // İlkin yükləmə və qaralamanın bərpası
     updateImageDisplay();
     applyTransform();
     restoreDraft();
     initTasksDrawer();
     updateValidationAndButtons();
+
+    // Əgər əvvəlki yenilənmədən qalan aktiv sual indeksi və ya baxış rejimi varsa, bərpa edirik
+    try {
+        const savedActiveIdx = sessionStorage.getItem('dim_exam_active_index');
+        if (savedActiveIdx !== null) {
+            sessionStorage.removeItem('dim_exam_active_index');
+            const targetIdx = parseInt(savedActiveIdx, 10);
+            if (!isNaN(targetIdx) && targetIdx >= 0 && targetIdx < totalPages) {
+                setTimeout(() => goToPage(targetIdx), 60);
+            }
+        }
+        const savedMode = sessionStorage.getItem('dim_exam_active_mode');
+        if (savedMode && ['actual', 'question', 'meyar'].includes(savedMode)) {
+            sessionStorage.removeItem('dim_exam_active_mode');
+            setTimeout(() => switchImageMode(savedMode), 80);
+        }
+    } catch (e) {}
+
+    // Əgər yenilənmədən sonra açılıbsa, istifadəçiyə qısa yaşıl təsdiq bildirişi göstər
+    try {
+        if (sessionStorage.getItem('dim_exam_just_synced') === 'true') {
+            sessionStorage.removeItem('dim_exam_just_synced');
+            showLiveSyncToast('✅ <strong>İmtahan yeniləndi:</strong> Yeni maksimum bal və tapşırıq məlumatları tətbiq edildi!', true);
+            setTimeout(() => {
+                const toast = document.getElementById('examLiveSyncToast');
+                if (toast) toast.style.display = 'none';
+            }, 3000);
+        }
+    } catch (e) {}
 </script>
 
 </body>
