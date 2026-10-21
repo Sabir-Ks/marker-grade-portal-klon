@@ -332,13 +332,16 @@ async function syncDatabaseSqlSafely(forceSyncWorks = false) {
 
     // Əgər Linux-da əvvəllər imtahan işləmiş (exam_sessions / exam_evaluations) hər hansı müəllim markers14-də yoxdursa, onu bərpa et
     try {
-        const [missingMarkers] = await db.query(`
-            SELECT es.marker_fin, MAX(es.marker_saa) AS marker_saa
-            FROM exam_sessions es
-            LEFT JOIN markers14 m ON es.marker_fin = m.FIN
-            WHERE m.FIN IS NULL AND es.marker_fin IS NOT NULL AND es.marker_fin != ''
-            GROUP BY es.marker_fin
+        const [allM] = await db.query('SELECT FIN FROM markers14');
+        const finSet = new Set(allM.map(r => String(r.FIN || '').trim().toUpperCase()));
+        const [allSessions] = await db.query(`
+            SELECT marker_fin, MAX(marker_saa) AS marker_saa
+            FROM exam_sessions
+            WHERE marker_fin IS NOT NULL AND marker_fin != ''
+            GROUP BY marker_fin
         `);
+        const missingMarkers = allSessions.filter(s => s.marker_fin && !finSet.has(String(s.marker_fin).trim().toUpperCase()));
+
         for (const mm of missingMarkers) {
             let inferredSubj = 9;
             const [evalFiles] = await db.query(
