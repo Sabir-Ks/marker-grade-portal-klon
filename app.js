@@ -156,6 +156,7 @@ async function initDatabase() {
                 encoder_note TEXT,
                 encoder_result VARCHAR(10),
                 admin_rating VARCHAR(20) DEFAULT NULL,
+                admin_note TEXT DEFAULT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 INDEX idx_eval_marker (marker_fin, stage, part)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -164,10 +165,14 @@ async function initDatabase() {
         try {
             const [cols] = await db.query("SHOW COLUMNS FROM exam_evaluations LIKE 'admin_rating'");
             if (cols.length === 0) {
-                await db.query("ALTER TABLE exam_evaluations ADD COLUMN admin_rating VARCHAR(20) DEFAULT NULL");
+                await db.query("ALTER TABLE exam_evaluations ADD COLUMN admin_rating VARCHAR(20) DEFAULT NULL AFTER encoder_result");
+            }
+            const [colsNote] = await db.query("SHOW COLUMNS FROM exam_evaluations LIKE 'admin_note'");
+            if (colsNote.length === 0) {
+                await db.query("ALTER TABLE exam_evaluations ADD COLUMN admin_note TEXT DEFAULT NULL AFTER admin_rating");
             }
         } catch (colErr) {
-            console.warn('admin_rating sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
+            console.warn('admin_rating və admin_note sütunları əlavə edilərkən xəbərdarlıq:', colErr.message);
         }
 
         try {
@@ -2218,6 +2223,7 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                     'Excel Əsl Balı (encoder.xlsx)': e.realScore,
                     'Bal Uyğunluğu': e.isScoreMatch ? 'Doğru (Eynidir)' : 'Fərqlidir',
                     'Admin Qiymətləndirməsi (Tam/Qismən/Səhv)': e.admin_rating || 'Qiymətləndirilməyib',
+                    'Admin İzahatı / Səbəbi': e.admin_note || '',
                     'Müəllim Rəyi': e.comment || '',
                     '1-ci Hissədəki İlkin Rəy': s.part === 2 ? (e.initialComment || '') : '',
                     '2-ci Hissədə Rəy Dəyişib?': s.part === 2 ? (e.isCommentChanged ? 'Bəli' : 'Xeyr') : '-',
@@ -2605,14 +2611,14 @@ app.post('/admin/api/recalculate-etalon', requireAdmin, async (request, response
     }
 });
 
-// Admin tərəfindən müəllimin hər bir tapşırığının (Tam, Qismən, Səhv) qiymətləndirilməsi
+// Admin tərəfindən müəllimin hər bir tapşırığının (Tam, Qismən, Səhv) və izahatının qiymətləndirilməsi
 app.post('/admin/api/evaluation/rate', requireAdmin, async (request, response) => {
     try {
         const adminUser = request.session.adminUser || 'aydin.dim14';
         const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
         const isSuperAdmin = (adminInfo.allowedSubjs === null);
 
-        const { evalId, rating } = request.body || {};
+        const { evalId, rating, adminNote, admin_note } = request.body || {};
         const idNum = parseInt(evalId, 10);
         if (!idNum) {
             return response.status(400).json({ success: false, message: 'Tapşırıq ID-si yanlışdır.' });
@@ -2637,8 +2643,19 @@ app.post('/admin/api/evaluation/rate', requireAdmin, async (request, response) =
             }
         }
 
-        const dbVal = cleanRating === '' ? null : cleanRating;
-        await db.query('UPDATE exam_evaluations SET admin_rating = ? WHERE id = ?', [dbVal, idNum]);
+        const dbRating = cleanRating === '' ? null : cleanRating;
+        const noteVal = (adminNote !== undefined) ? adminNote : (admin_note !== undefined ? admin_note : undefined);
+
+        if (noteVal !== undefined) {
+            const cleanNote = noteVal ? String(noteVal).trim() : null;
+            await db.query('UPDATE exam_evaluations SET admin_rating = ?, admin_note = ? WHERE id = ?', [dbRating, cleanNote, idNum]);
+        } else {
+            await db.query('UPDATE exam_evaluations SET admin_rating = ? WHERE id = ?', [dbRating, idNum]);
+        }
+
+        const [updatedRows] = await db.query('SELECT admin_rating, admin_note FROM exam_evaluations WHERE id = ?', [idNum]);
+        const updatedRating = updatedRows[0]?.admin_rating || null;
+        const updatedNote = updatedRows[0]?.admin_note || null;
 
         // Sessiya üzrə yenilənmiş sayları hesablayırıq
         const [sessionEvals] = await db.query('SELECT admin_rating FROM exam_evaluations WHERE session_id = ?', [ev.session_id]);
@@ -2650,12 +2667,56 @@ app.post('/admin/api/evaluation/rate', requireAdmin, async (request, response) =
             success: true,
             evalId: idNum,
             sessionId: ev.session_id,
-            admin_rating: dbVal,
-            rating: dbVal,
+            admin_rating: updatedRating,
+            rating: updatedRating,
+            admin_note: updatedNote,
+            note: updatedNote,
             sessionCounts: { tamCount, qismenCount, sehvCount }
         });
     } catch (err) {
         console.error('Admin qiymətləndirmə xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
+    }
+});
+
+// Admin tərəfindən izahat qeydinin ayrıca redaktə edilməsi
+app.post('/admin/api/evaluation/update-note', requireAdmin, async (request, response) => {
+    try {
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+
+        const { evalId, adminNote, admin_note } = request.body || {};
+        const idNum = parseInt(evalId, 10);
+        if (!idNum) {
+            return response.status(400).json({ success: false, message: 'Tapşırıq ID-si yanlışdır.' });
+        }
+
+        const [evRows] = await db.query('SELECT * FROM exam_evaluations WHERE id = ?', [idNum]);
+        if (evRows.length === 0) {
+            return response.status(404).json({ success: false, message: 'Qiymətləndirmə qeydi tapılmadı.' });
+        }
+        const ev = evRows[0];
+
+        if (!isSuperAdmin) {
+            const [mRows] = await db.query('SELECT SUBJ FROM markers14 WHERE FIN = ?', [ev.marker_fin]);
+            if (mRows.length > 0 && !adminInfo.allowedSubjs.includes(Number(mRows[0].SUBJ))) {
+                return response.status(403).json({ success: false, message: 'Bu fənnin müəllimini qiymətləndirmək səlahiyyətiniz yoxdur.' });
+            }
+        }
+
+        const noteVal = (adminNote !== undefined) ? adminNote : (admin_note !== undefined ? admin_note : '');
+        const cleanNote = noteVal ? String(noteVal).trim() : null;
+        await db.query('UPDATE exam_evaluations SET admin_note = ? WHERE id = ?', [cleanNote, idNum]);
+
+        return response.json({
+            success: true,
+            evalId: idNum,
+            admin_note: cleanNote,
+            note: cleanNote
+        });
+    } catch (err) {
+        console.error('Admin izahat yeniləmə xətası:', err);
         response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
     }
 });

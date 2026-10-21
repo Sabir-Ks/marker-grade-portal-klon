@@ -2258,3 +2258,69 @@ INSERT INTO student_works (task_id, subj, sub_field, exam, task_number, stage, p
 (NULL, 1, 'Ədəbiyyat', '225', '89', 2, '770522', '770522_89_0.jpg', '/public/image_data/2/1/770522_89_0.jpg', '0.00', NULL),
 (NULL, 1, 'Ədəbiyyat', '225', '89', 2, '814075', '814075_89_3.jpg', '/public/image_data/2/1/814075_89_3.jpg', '3.00', NULL),
 (NULL, 1, 'Ədəbiyyat', '225', '88', 2, '895476', '895476_88_1.jpg', '/public/image_data/2/1/895476_88_1.jpg', '1.00', NULL);
+
+
+-- ==========================================
+-- Cədvəl: exam_sessions
+-- ==========================================
+CREATE TABLE IF NOT EXISTS exam_sessions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    marker_fin VARCHAR(20) NOT NULL,
+    marker_saa VARCHAR(100) NOT NULL,
+    stage INT NOT NULL,
+    part INT NOT NULL,
+    assigned_tasks JSON NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'completed',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_marker (marker_fin, stage, part)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==========================================
+-- Cədvəl: exam_evaluations
+-- ==========================================
+CREATE TABLE IF NOT EXISTS exam_evaluations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    session_id INT,
+    marker_fin VARCHAR(20) NOT NULL,
+    marker_saa VARCHAR(100) NOT NULL,
+    stage INT NOT NULL,
+    part INT NOT NULL,
+    task_order INT NOT NULL,
+    sub_field VARCHAR(50) DEFAULT NULL,
+    aid VARCHAR(50),
+    file_name VARCHAR(100) NOT NULL,
+    exam VARCHAR(20),
+    question VARCHAR(20),
+    score VARCHAR(10),
+    comment TEXT,
+    initial_comment TEXT,
+    encoder_note TEXT,
+    encoder_result VARCHAR(10),
+    admin_rating VARCHAR(20) DEFAULT NULL,
+    admin_note TEXT DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_eval_marker (marker_fin, stage, part)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==========================================
+-- Cədvəl: exam_drafts
+-- ==========================================
+CREATE TABLE IF NOT EXISTS exam_drafts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    marker_fin VARCHAR(20) NOT NULL,
+    stage INT NOT NULL,
+    part INT NOT NULL,
+    draft_data JSON NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_marker_stage_part (marker_fin, stage, part)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ==========================================
+-- Cədvəl: exam_resets
+-- ==========================================
+CREATE TABLE IF NOT EXISTS exam_resets (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    marker_fin VARCHAR(20) NOT NULL,
+    reset_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_reset_marker (marker_fin)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

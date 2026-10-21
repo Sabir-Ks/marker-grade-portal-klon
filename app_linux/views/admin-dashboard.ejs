@@ -1502,6 +1502,70 @@
             border-color: #b91c1c !important;
             box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
         }
+        .btn-admin-note {
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #64748b;
+            font-size: 12px;
+            padding: 3px 6px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            margin-left: 2px;
+        }
+        .btn-admin-note:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #1e293b;
+        }
+        .btn-admin-note.has-note {
+            background: #fef3c7 !important;
+            border-color: #f59e0b !important;
+            color: #b45309 !important;
+            box-shadow: 0 1px 3px rgba(245, 158, 11, 0.3);
+        }
+        .btn-admin-note.has-note:hover {
+            background: #fde68a !important;
+            border-color: #d97706 !important;
+        }
+        .admin-note-snippet {
+            margin-top: 5px;
+            font-size: 11px;
+            color: #475569;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 6px;
+            padding: 4px 8px;
+            line-height: 1.4;
+            max-width: 320px;
+            word-break: break-word;
+        }
+        .admin-note-snippet strong {
+            color: #92400e;
+        }
+        .admin-note-snippet .note-text {
+            color: #78350f;
+            font-style: italic;
+        }
+        .btn-reason-chip {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            padding: 4px 10px;
+            border-radius: 14px;
+            font-size: 11.5px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .btn-reason-chip:hover {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
         .badge-sub-field {
             display: inline-flex;
             align-items: center;
@@ -1985,8 +2049,8 @@
                                                     <% s.evaluations.forEach((e, qIdx) => { 
                                                         const curScoreStr = (e.teacherScore !== '' && e.teacherScore !== null && e.teacherScore !== undefined) ? String(e.teacherScore) : '';
                                                     %>
-                                                        <tr>
-                                                            <td><strong>Sual <%= qIdx + 1 %></strong></td>
+                                                        <tr data-eval-row="<%= e.id %>">
+                                                            <td class="task-order-col"><strong>Sual <%= qIdx + 1 %></strong></td>
                                                             <td>
                                                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                                                                     <div>
@@ -2002,7 +2066,7 @@
                                                                     </div>
                                                                     <button type="button" 
                                                                             class="btn-view-image" 
-                                                                            onclick="openAdminImageModal('<%= e.imagePath || "" %>', '<%= e.questionImage || "" %>', '<%= e.meyarImage || "" %>', 'Sual <%= qIdx + 1 %>: <%= e.file_name %>', 'İmtahan: <%= e.exam || "-" %> | Sual №: <%= e.question || "-" %><%= e.sub_field ? " | " + e.sub_field : "" %>', '<%= e.teacherScore %>', '<%= e.realScore %>', '<%= e.comment ? encodeURIComponent(e.comment) : "" %>', '<%= e.realNote ? encodeURIComponent(e.realNote) : "" %>', '<%= s.stage %>', <%= e.id %>, '<%= e.admin_rating || "" %>')" 
+                                                                            onclick="openAdminImageModal('<%= e.imagePath || "" %>', '<%= e.questionImage || "" %>', '<%= e.meyarImage || "" %>', 'Sual <%= qIdx + 1 %>: <%= e.file_name %>', 'İmtahan: <%= e.exam || "-" %> | Sual №: <%= e.question || "-" %><%= e.sub_field ? " | " + e.sub_field : "" %>', '<%= e.teacherScore %>', '<%= e.realScore %>', '<%= e.comment ? encodeURIComponent(e.comment) : "" %>', '<%= e.realNote ? encodeURIComponent(e.realNote) : "" %>', '<%= s.stage %>', <%= e.id %>, '<%= e.admin_rating || "" %>', '<%= e.admin_note ? encodeURIComponent(e.admin_note) : "" %>')" 
                                                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                                                         <span>🖼️</span> Bax
                                                                     </button>
@@ -2029,7 +2093,7 @@
                                                                     <span class="eval-save-toast" data-eval-toast="<%= e.id %>">✓</span>
                                                                 </div>
                                                             </td>
-                                                            <td>
+                                                            <td class="scores-col">
                                                                 <div class="score-box real"><%= (e.realScore !== '' && e.realScore !== null) ? e.realScore + ' bal' : '-' %></div>
                                                             </td>
                                                             <td data-eval-match="<%= e.id %>">
@@ -2040,13 +2104,18 @@
                                                                 <% } %>
                                                             </td>
                                                             <td>
+                                                                <% const hasAdminNote = Boolean(e.admin_note && e.admin_note.trim()); %>
                                                                 <div class="admin-rating-group" data-eval-rating-group="<%= e.id %>">
-                                                                    <button type="button" class="btn-admin-rate rate-tam <%= e.admin_rating === 'Tam' ? 'active' : '' %>" data-rate="Tam" onclick="setAdminEvalRating(<%= e.id %>, 'Tam')" title="Tam doğru qiymətləndirib">✓ Tam</button>
-                                                                    <button type="button" class="btn-admin-rate rate-qismen <%= e.admin_rating === 'Qismən' ? 'active' : '' %>" data-rate="Qismən" onclick="setAdminEvalRating(<%= e.id %>, 'Qismən')" title="Qismən doğru qiymətləndirib">◐ Qismən</button>
-                                                                    <button type="button" class="btn-admin-rate rate-sehv <%= e.admin_rating === 'Səhv' ? 'active' : '' %>" data-rate="Səhv" onclick="setAdminEvalRating(<%= e.id %>, 'Səhv')" title="Səhv qiymətləndirib">✗ Səhv</button>
+                                                                    <button type="button" class="btn-admin-rate rate-tam <%= e.admin_rating === 'Tam' ? 'active' : '' %>" data-rate="Tam" onclick="handleAdminRatingClick(<%= e.id %>, 'Tam')" title="Tam doğru qiymətləndirib">✓ Tam</button>
+                                                                    <button type="button" class="btn-admin-rate rate-qismen <%= e.admin_rating === 'Qismən' ? 'active' : '' %>" data-rate="Qismən" onclick="handleAdminRatingClick(<%= e.id %>, 'Qismən')" title="Qismən doğru qiymətləndirib">◐ Qismən</button>
+                                                                    <button type="button" class="btn-admin-rate rate-sehv <%= e.admin_rating === 'Səhv' ? 'active' : '' %>" data-rate="Səhv" onclick="handleAdminRatingClick(<%= e.id %>, 'Səhv')" title="Səhv qiymətləndirib">✗ Səhv</button>
+                                                                    <button type="button" class="btn-admin-note <%= hasAdminNote ? 'has-note' : '' %>" data-eval-note-btn="<%= e.id %>" data-note="<%= encodeURIComponent(e.admin_note || '') %>" onclick="openAdminReasonModalForEval(<%= e.id %>)" title="<%= hasAdminNote ? 'İzahat qeydinə bax / redaktə et' : 'İzahat qeydi əlavə et' %>">📝</button>
+                                                                </div>
+                                                                <div class="admin-note-snippet" data-eval-note-snippet="<%= e.id %>" style="<%= hasAdminNote ? '' : 'display: none;' %>">
+                                                                    💬 <strong>Səbəb:</strong> <span class="note-text"><%= e.admin_note || '' %></span>
                                                                 </div>
                                                             </td>
-                                                            <td>
+                                                            <td class="comment-col">
                                                                 <div class="review-diff-container">
                                                                     <% if (s.stage === 1 && s.part === 2) { %>
                                                                         <div class="diff-block initial">
@@ -2187,6 +2256,63 @@
 
                 <!-- Aşağı Məlumat Zolağı (Rəy və Ballar) -->
                 <div class="admin-image-bottom-details" id="adminImgBottomDetails"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Qiymətləndirmə İzahatı (Səbəb) Modalı -->
+    <div class="modal-overlay" id="adminReasonModalOverlay" style="z-index: 1250; display: none;" onclick="if(event.target === this) closeAdminReasonModal();">
+        <div class="modal-dialog" style="max-width: 540px; border-radius: 14px; box-shadow: 0 20px 45px rgba(0,0,0,0.3); overflow: hidden;">
+            <div class="modal-header" style="background: #f8fafc; border-bottom: 1.5px solid #e2e8f0; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 20px;">📝</span>
+                    <div>
+                        <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a;" id="adminReasonModalTitle">Qiymətləndirmə İzahatı</h3>
+                        <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">Qiymətin səbəbini qeyd edin və ya əvvəlki izahata baxın</div>
+                    </div>
+                    <span id="adminReasonRatingBadge" class="rate-badge" style="display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-left: 6px;"></span>
+                </div>
+                <button type="button" class="modal-close" onclick="closeAdminReasonModal()" style="font-size: 24px; cursor: pointer; background: transparent; border: none; color: #64748b;">&times;</button>
+            </div>
+
+            <div class="modal-body" style="padding: 20px;">
+                <!-- Tapşırıq Konteksti -->
+                <div id="adminReasonContextBox" style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px; color: #334155; line-height: 1.5;">
+                    <!-- Dinamik doldurulur -->
+                </div>
+
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="adminReasonTextarea" style="font-size: 13px; font-weight: 700; color: #1e293b; margin-bottom: 6px; display: block;">
+                        İzahat və Səbəb: <span style="font-weight: 400; color: #64748b;">(Müəllimin qiymətinin əsasını qeyd edin)</span>
+                    </label>
+                    <textarea id="adminReasonTextarea" 
+                              class="tm-input tm-textarea" 
+                              rows="4" 
+                              placeholder="Məs: Müəllim meyarın C bəndinə uyğun olaraq 1 bal verməli idi, lakin 2 bal verib..." 
+                              style="width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 13.5px; border: 1.5px solid #94a3b8; border-radius: 8px; resize: vertical; line-height: 1.5; outline: none;"></textarea>
+                </div>
+
+                <!-- Tez Seçilən Səbəb Şablonları (Quick chips) -->
+                <div style="margin-bottom: 4px;">
+                    <div style="font-size: 11.5px; font-weight: 600; color: #64748b; margin-bottom: 6px;">Tez seçilən səbəblər:</div>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <button type="button" class="btn-reason-chip" onclick="insertReasonChip('Meyar düzgün tətbiq edilməyib.')">Meyar düzgün tətbiq edilməyib</button>
+                        <button type="button" class="btn-reason-chip" onclick="insertReasonChip('Bal artıq verilib.')">Bal artıq verilib</button>
+                        <button type="button" class="btn-reason-chip" onclick="insertReasonChip('Bal əskik verilib.')">Bal əskik verilib</button>
+                        <button type="button" class="btn-reason-chip" onclick="insertReasonChip('Rəydə meyara ziddiyyət var.')">Rəydə ziddiyyət var</button>
+                        <button type="button" class="btn-reason-chip" onclick="insertReasonChip('Səhv cavab düz kimi qəbul edilib.')">Səhv cavab düz qəbul edilib</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer" style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+                <button type="button" id="btnAdminReasonClear" class="tm-btn" style="background: transparent; color: #dc2626; border: 1px solid #fecaca; font-size: 12px; padding: 6px 12px; border-radius: 6px; cursor: pointer;" onclick="clearAdminReason()">
+                    🗑️ İzahatı Sil
+                </button>
+                <div style="display: flex; gap: 8px; margin-left: auto;">
+                    <button type="button" class="tm-btn tm-btn-secondary" onclick="closeAdminReasonModal()" style="padding: 8px 16px; border-radius: 6px; cursor: pointer; border: 1px solid #cbd5e1; background: #ffffff;">İmtina</button>
+                    <button type="button" id="btnSubmitAdminReason" class="tm-btn tm-btn-primary" onclick="submitAdminReasonForm()" style="padding: 8px 18px; border-radius: 6px; font-weight: 700; background: #2563eb; color: #ffffff; cursor: pointer; border: none;">💾 Yadda Saxla</button>
+                </div>
             </div>
         </div>
     </div>
@@ -2537,13 +2663,31 @@
             `;
         }
 
-        function buildAdminRatingHtml(evalId, currentRating) {
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function buildAdminRatingHtml(evalId, currentRating, currentNote = '') {
             const r = currentRating || '';
+            const note = currentNote || '';
+            const hasNote = Boolean(note && note.trim());
             return `
-                <div class="admin-rating-group" data-eval-rating-group="${evalId}">
-                    <button type="button" class="btn-admin-rate rate-tam ${r === 'Tam' ? 'active' : ''}" data-rate="Tam" onclick="setAdminEvalRating(${evalId}, 'Tam')" title="Tam doğru qiymətləndirib">✓ Tam</button>
-                    <button type="button" class="btn-admin-rate rate-qismen ${r === 'Qismən' ? 'active' : ''}" data-rate="Qismən" onclick="setAdminEvalRating(${evalId}, 'Qismən')" title="Qismən doğru qiymətləndirib">◐ Qismən</button>
-                    <button type="button" class="btn-admin-rate rate-sehv ${r === 'Səhv' ? 'active' : ''}" data-rate="Səhv" onclick="setAdminEvalRating(${evalId}, 'Səhv')" title="Səhv qiymətləndirib">✗ Səhv</button>
+                <div class="admin-rating-wrap" style="display: inline-flex; flex-direction: column; gap: 3px;">
+                    <div class="admin-rating-group" data-eval-rating-group="${evalId}">
+                        <button type="button" class="btn-admin-rate rate-tam ${r === 'Tam' ? 'active' : ''}" data-rate="Tam" onclick="handleAdminRatingClick(${evalId}, 'Tam')" title="Tam doğru qiymətləndirib">✓ Tam</button>
+                        <button type="button" class="btn-admin-rate rate-qismen ${r === 'Qismən' ? 'active' : ''}" data-rate="Qismən" onclick="handleAdminRatingClick(${evalId}, 'Qismən')" title="Qismən doğru qiymətləndirib">◐ Qismən</button>
+                        <button type="button" class="btn-admin-rate rate-sehv ${r === 'Səhv' ? 'active' : ''}" data-rate="Səhv" onclick="handleAdminRatingClick(${evalId}, 'Səhv')" title="Səhv qiymətləndirib">✗ Səhv</button>
+                        <button type="button" class="btn-admin-note ${hasNote ? 'has-note' : ''}" data-eval-note-btn="${evalId}" data-note="${encodeURIComponent(note)}" onclick="openAdminReasonModalForEval(${evalId})" title="${hasNote ? 'İzahat qeydinə bax / redaktə et' : 'İzahat qeydi əlavə et'}">📝</button>
+                    </div>
+                    <div class="admin-note-snippet" data-eval-note-snippet="${evalId}" style="${hasNote ? '' : 'display: none;'}">
+                        💬 <strong>Səbəb:</strong> <span class="note-text">${escapeHtml(note)}</span>
+                    </div>
                 </div>
             `;
         }
@@ -2589,7 +2733,7 @@
                                     <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
                                     <button type="button" 
                                             class="btn-view-image" 
-                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}${ev.sub_field ? " | " + ev.sub_field : ""}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}')" 
+                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}${ev.sub_field ? " | " + ev.sub_field : ""}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}', '${encodeURIComponent(ev.admin_note || "")}')" 
                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                         <span>🖼️</span> Şəkilə bax
                                     </button>
@@ -2598,7 +2742,7 @@
                                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                     <div style="display: flex; align-items: center; gap: 6px;">
                                         <span style="font-size: 11.5px; font-weight: 700; color: #475569;">Admin Qiyməti:</span>
-                                        ${buildAdminRatingHtml(ev.id, ev.admin_rating)}
+                                        ${buildAdminRatingHtml(ev.id, ev.admin_rating, ev.admin_note)}
                                     </div>
                                     ${isChanged ? `
                                         <span class="change-alert-pill">
@@ -2663,7 +2807,7 @@
                                     <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
                                     <button type="button" 
                                             class="btn-view-image" 
-                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}${ev.sub_field ? " | " + ev.sub_field : ""}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}')" 
+                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}${ev.sub_field ? " | " + ev.sub_field : ""}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}', '${encodeURIComponent(ev.admin_note || "")}')" 
                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                         <span>🖼️</span> Şəkilə bax
                                     </button>
@@ -2679,7 +2823,7 @@
                                     </span>
                                     <div style="display: flex; align-items: center; gap: 6px; border-left: 1px solid #cbd5e1; padding-left: 10px;">
                                         <span style="font-size: 11.5px; font-weight: 700; color: #475569;">Admin:</span>
-                                        ${buildAdminRatingHtml(ev.id, ev.admin_rating)}
+                                        ${buildAdminRatingHtml(ev.id, ev.admin_rating, ev.admin_note)}
                                     </div>
                                 </div>
                             </div>
@@ -2706,6 +2850,9 @@
         }
 
         // ==================== ADMİN QİYMƏTLƏNDİRMƏSİ (TAM / QİSMƏN / SƏHV) VƏ BAL REDAKTƏSİ ====================
+        let currentReasonEvalId = null;
+        let currentReasonTargetRating = '';
+
         function syncEvalInCurrentTeacherData(evalId, updates) {
             if (!currentTeacherData) return;
             ['s1p1', 's1p2', 's2p1', 's2p2'].forEach(stageKey => {
@@ -2727,16 +2874,177 @@
             });
         }
 
-        async function setAdminEvalRating(evalId, clickedRating) {
+        // Tələb: "elə et adminlər qiymət verərkən qiymətlərini qismən yazsa ya da səhv yazsa izahat ucun bir modal pencerede textarea duzelt ora yazsin sebebini ve yadda saxlasin gelib baxa bilsin sabahlari"
+        function handleAdminRatingClick(evalId, clickedRating) {
             if (!evalId) return;
-            // Əgər artıq həmin düymə aktivdirsə, kliklədikdə seçimi sıfırlamaq imkanı (toggle)
+
+            // Əgər "Tam" kliklənibsə: birbaşa tətbiq olunur
+            if (clickedRating === 'Tam') {
+                const firstGroup = document.querySelector(`[data-eval-rating-group="${evalId}"]`);
+                let currentActive = '';
+                if (firstGroup) {
+                    const activeBtn = firstGroup.querySelector('.btn-admin-rate.active');
+                    if (activeBtn) currentActive = activeBtn.getAttribute('data-rate') || '';
+                }
+                const nextRating = (currentActive === 'Tam') ? '' : 'Tam';
+                setAdminEvalRating(evalId, nextRating);
+                return;
+            }
+
+            // "Qismən" və ya "Səhv" seçiləndə izahat modal pəncərəsini açırıq
+            openAdminReasonModal(evalId, clickedRating);
+        }
+
+        function openAdminReasonModalForEval(evalId) {
+            if (!evalId) return;
             const firstGroup = document.querySelector(`[data-eval-rating-group="${evalId}"]`);
             let currentActive = '';
             if (firstGroup) {
                 const activeBtn = firstGroup.querySelector('.btn-admin-rate.active');
                 if (activeBtn) currentActive = activeBtn.getAttribute('data-rate') || '';
             }
-            const nextRating = (currentActive === clickedRating) ? '' : clickedRating;
+            openAdminReasonModal(evalId, currentActive || 'Qismən');
+        }
+
+        function openAdminReasonModal(evalId, targetRating) {
+            if (!evalId) return;
+            currentReasonEvalId = evalId;
+            currentReasonTargetRating = targetRating || 'Qismən';
+
+            // Mövcud qeydi oxuyuruq
+            let existingNote = '';
+            const noteBtn = document.querySelector(`[data-eval-note-btn="${evalId}"]`);
+            if (noteBtn && noteBtn.getAttribute('data-note')) {
+                try {
+                    existingNote = decodeURIComponent(noteBtn.getAttribute('data-note'));
+                } catch (e) {
+                    existingNote = noteBtn.getAttribute('data-note');
+                }
+            }
+            if (!existingNote) {
+                const snippetSpan = document.querySelector(`[data-eval-note-snippet="${evalId}"] .note-text`);
+                if (snippetSpan) existingNote = snippetSpan.textContent.trim();
+            }
+
+            // Modal başlıq və reytinq nişanı
+            const badgeEl = document.getElementById('adminReasonRatingBadge');
+            if (badgeEl) {
+                if (currentReasonTargetRating === 'Qismən') {
+                    badgeEl.textContent = '◐ Qismən';
+                    badgeEl.style.background = '#fef3c7';
+                    badgeEl.style.color = '#92400e';
+                    badgeEl.style.border = '1px solid #fde68a';
+                    badgeEl.style.display = 'inline-block';
+                } else if (currentReasonTargetRating === 'Səhv') {
+                    badgeEl.textContent = '✗ Səhv';
+                    badgeEl.style.background = '#fee2e2';
+                    badgeEl.style.color = '#991b1b';
+                    badgeEl.style.border = '1px solid #fecaca';
+                    badgeEl.style.display = 'inline-block';
+                } else if (currentReasonTargetRating === 'Tam') {
+                    badgeEl.textContent = '✓ Tam';
+                    badgeEl.style.background = '#dcfce7';
+                    badgeEl.style.color = '#166534';
+                    badgeEl.style.border = '1px solid #bbf7d0';
+                    badgeEl.style.display = 'inline-block';
+                } else {
+                    badgeEl.style.display = 'none';
+                }
+            }
+
+            // Kontekst məlumatları
+            const contextBox = document.getElementById('adminReasonContextBox');
+            if (contextBox) {
+                const row = document.querySelector(`tr[data-eval-row="${evalId}"]`);
+                if (row) {
+                    const taskOrder = row.querySelector('.task-order-col')?.textContent?.trim() || '';
+                    const realScore = row.querySelector('.scores-col')?.textContent?.trim() || '';
+                    const comment = row.querySelector('.comment-col')?.textContent?.trim() || '';
+                    contextBox.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; font-weight:700;">
+                            <span>${taskOrder || ('Tapşırıq #' + evalId)} &bull; Reytinq: <span style="color:#2563eb;">${currentReasonTargetRating}</span></span>
+                            <span>${realScore ? 'Əsl Bal: ' + realScore : ''}</span>
+                        </div>
+                        ${comment ? '<div style="font-style:italic; color:#475569; font-size:12px; margin-top:4px; max-height:60px; overflow-y:auto; background:#ffffff; padding:5px 8px; border-radius:4px; border:1px solid #cbd5e1;">"' + escapeHtml(comment) + '"</div>' : ''}
+                    `;
+                } else {
+                    contextBox.innerHTML = `<strong>Tapşırıq ID:</strong> #${evalId} &bull; Təyin edilən qiymət: <strong>${currentReasonTargetRating}</strong>`;
+                }
+            }
+
+            const textarea = document.getElementById('adminReasonTextarea');
+            if (textarea) textarea.value = existingNote || '';
+
+            const clearBtn = document.getElementById('btnAdminReasonClear');
+            if (clearBtn) {
+                clearBtn.style.display = (existingNote && existingNote.trim()) ? 'inline-block' : 'none';
+            }
+
+            const overlay = document.getElementById('adminReasonModalOverlay');
+            if (overlay) overlay.style.display = 'flex';
+
+            setTimeout(() => {
+                if (textarea) textarea.focus();
+            }, 100);
+        }
+
+        function closeAdminReasonModal() {
+            const overlay = document.getElementById('adminReasonModalOverlay');
+            if (overlay) overlay.style.display = 'none';
+            currentReasonEvalId = null;
+            currentReasonTargetRating = '';
+        }
+
+        function insertReasonChip(text) {
+            const area = document.getElementById('adminReasonTextarea');
+            if (!area) return;
+            if (area.value.trim().length > 0) {
+                area.value = area.value.trim() + ' ' + text;
+            } else {
+                area.value = text;
+            }
+            area.focus();
+        }
+
+        async function clearAdminReason() {
+            if (!currentReasonEvalId) return;
+            if (!confirm('Yazılmış izahatı silmək istədiyinizdən əminsiniz?')) return;
+            document.getElementById('adminReasonTextarea').value = '';
+            await submitAdminReasonForm();
+        }
+
+        async function submitAdminReasonForm() {
+            if (!currentReasonEvalId) return;
+            const noteText = document.getElementById('adminReasonTextarea').value.trim();
+            const btn = document.getElementById('btnSubmitAdminReason');
+            btn.disabled = true;
+            btn.textContent = 'Yadda saxlanılır...';
+
+            try {
+                await setAdminEvalRating(currentReasonEvalId, currentReasonTargetRating, noteText);
+                closeAdminReasonModal();
+            } catch (err) {
+                alert('Xəta: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '💾 Yadda Saxla';
+            }
+        }
+
+        async function setAdminEvalRating(evalId, clickedRating, noteText) {
+            if (!evalId) return;
+            // Əgər artıq həmin düymə aktivdirsə və səbəb də göndərilməyibsə -> sıfırlamaq (toggle)
+            const firstGroup = document.querySelector(`[data-eval-rating-group="${evalId}"]`);
+            let currentActive = '';
+            if (firstGroup) {
+                const activeBtn = firstGroup.querySelector('.btn-admin-rate.active');
+                if (activeBtn) currentActive = activeBtn.getAttribute('data-rate') || '';
+            }
+
+            let nextRating = clickedRating;
+            if (noteText === undefined && currentActive === clickedRating) {
+                nextRating = '';
+            }
 
             // Dərhal UI-da rənglənməni aktivləşdirək (optimistic update)
             document.querySelectorAll(`[data-eval-rating-group="${evalId}"]`).forEach(group => {
@@ -2747,10 +3055,15 @@
             });
 
             try {
+                const payload = { evalId, rating: nextRating };
+                if (noteText !== undefined) {
+                    payload.adminNote = noteText;
+                }
+
                 const res = await fetch('/admin/api/evaluation/rate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ evalId, rating: nextRating })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (!data.success) {
@@ -2768,6 +3081,9 @@
                 const savedRating = (data.rating !== undefined && data.rating !== null) 
                     ? data.rating 
                     : (data.admin_rating !== undefined && data.admin_rating !== null ? data.admin_rating : '');
+                const savedNote = (data.note !== undefined && data.note !== null)
+                    ? data.note
+                    : (data.admin_note !== undefined && data.admin_note !== null ? data.admin_note : '');
 
                 // Bütün eyni evalId-li düymə qruplarını təsdiqlənmiş dəyərlə yenilə
                 document.querySelectorAll(`[data-eval-rating-group="${evalId}"]`).forEach(group => {
@@ -2775,6 +3091,24 @@
                         const r = btn.getAttribute('data-rate');
                         btn.classList.toggle('active', r === savedRating);
                     });
+                });
+
+                // Qeyd düyməsini və izahat mətni snippet-lərini yenilə
+                const hasNote = Boolean(savedNote && savedNote.trim());
+                document.querySelectorAll(`[data-eval-note-btn="${evalId}"]`).forEach(btn => {
+                    btn.classList.toggle('has-note', hasNote);
+                    btn.setAttribute('data-note', encodeURIComponent(savedNote || ''));
+                    btn.title = hasNote ? 'İzahat qeydinə bax / redaktə et' : 'İzahat qeydi əlavə et';
+                });
+
+                document.querySelectorAll(`[data-eval-note-snippet="${evalId}"]`).forEach(snip => {
+                    if (hasNote) {
+                        snip.style.display = 'block';
+                        const textSpan = snip.querySelector('.note-text');
+                        if (textSpan) textSpan.textContent = savedNote;
+                    } else {
+                        snip.style.display = 'none';
+                    }
                 });
 
                 // Sessiya icmalındakı Tam / Qismən / Səhv sayğaclarını yenilə
@@ -2794,7 +3128,7 @@
                     }
                 }
 
-                syncEvalInCurrentTeacherData(evalId, { admin_rating: savedRating || null });
+                syncEvalInCurrentTeacherData(evalId, { admin_rating: savedRating || null, admin_note: savedNote || null });
                 showEvalSaveToast(evalId);
             } catch (err) {
                 console.error('Admin rating xətası:', err);
