@@ -1448,21 +1448,10 @@ app.get('/exam', async (request, response) => {
                             "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 1 AND (sub_field = 'Azərbaycan dili' OR sub_field IS NULL)"
                         );
                         const [litRows] = await db.query(
-                            "SELECT file_name, exam FROM student_works WHERE subj = 1 AND stage = 1 AND sub_field = 'Ədəbiyyat'"
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 1 AND sub_field = 'Ədəbiyyat'"
                         );
                         const sampledAz = getRandomSample(azRows.map(r => r.file_name), 4);
-
-                        // Ədəbiyyat: 214 və 225 imtahanları arasında bərabər 50/50 şans
-                        const lit214 = litRows.filter(r => String(r.exam) === '214').map(r => r.file_name);
-                        const lit225 = litRows.filter(r => String(r.exam) === '225').map(r => r.file_name);
-                        let sampledLit = [];
-                        if (lit214.length > 0 && lit225.length > 0) {
-                            const targetPool = Math.random() < 0.5 ? lit225 : lit214;
-                            sampledLit = getRandomSample(targetPool, 1);
-                        } else {
-                            sampledLit = getRandomSample(litRows.map(r => r.file_name), 1);
-                        }
-
+                        const sampledLit = getRandomSample(litRows.map(r => r.file_name), 1);
                         selectedFiles = [...sampledAz, ...sampledLit];
                     } catch (e) {
                         console.error('Subj 1 stage 1 task selection error:', e);
@@ -1548,24 +1537,10 @@ app.get('/exam', async (request, response) => {
                             "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 2 AND (sub_field = 'Azərbaycan dili' OR sub_field IS NULL)"
                         );
                         const [litRows] = await db.query(
-                            "SELECT file_name, exam FROM student_works WHERE subj = 1 AND stage = 2 AND sub_field = 'Ədəbiyyat'"
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 2 AND sub_field = 'Ədəbiyyat'"
                         );
                         const sampledAz = getRandomSample(azRows.map(r => r.file_name), 20);
-
-                        // 5 Ədəbiyyat tapşırığı: həm 214, həm də 225 imtahanından mütləq balanslı seçim (biri 3, digəri 2 ədəd)
-                        const lit214 = litRows.filter(r => String(r.exam) === '214').map(r => r.file_name);
-                        const lit225 = litRows.filter(r => String(r.exam) === '225').map(r => r.file_name);
-                        let sampledLit = [];
-                        if (lit214.length > 0 && lit225.length > 0) {
-                            const count214 = Math.random() < 0.5 ? 3 : 2;
-                            const count225 = 5 - count214;
-                            const s214 = getRandomSample(lit214, count214);
-                            const s225 = getRandomSample(lit225, count225);
-                            sampledLit = [...s214, ...s225];
-                        } else {
-                            sampledLit = getRandomSample(litRows.map(r => r.file_name), 5);
-                        }
-
+                        const sampledLit = getRandomSample(litRows.map(r => r.file_name), 5);
                         selectedFiles = [...sampledAz, ...sampledLit];
                     } catch (e) {
                         console.error('Subj 1 stage 2 task selection error:', e);
