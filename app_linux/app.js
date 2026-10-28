@@ -305,7 +305,7 @@ async function syncDatabaseSqlSafely(forceSyncWorks = false) {
             const hasChemWorks = !forceSyncWorks && (chemCountRows[0]?.cnt || 0) >= 124;
             const hasBioWorks = !forceSyncWorks && (bioCountRows[0]?.cnt || 0) >= 110;
             const hasAzWorks = !forceSyncWorks && (azCountRows[0]?.cnt || 0) >= 250;
-            const hasEngWorks = !forceSyncWorks && (engCountRows[0]?.cnt || 0) >= 114;
+            const hasEngWorks = !forceSyncWorks && (engCountRows[0]?.cnt || 0) >= 57;
 
             for (const stmt of statements) {
                 // Heç bir halda markers14 cədvəlindən müəllimləri silmə (Linux-da işləmiş müəllimlər qorunsun)

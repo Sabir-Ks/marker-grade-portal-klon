@@ -17,7 +17,7 @@ async function importEnglish() {
     await conn.query('DELETE FROM exam_tasks WHERE subj = 13');
     console.log('Old English data cleared.');
 
-    // 2. Prepare directories
+    // 2. Prepare directories - clean up old image_data
     const rootDir = path.resolve(__dirname, '..');
     const dirs = [
         path.join(rootDir, 'public', 'image_question', '13', '195'),
@@ -31,7 +31,14 @@ async function importEnglish() {
     ];
 
     dirs.forEach(d => {
-        if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
+        if (!fs.existsSync(d)) {
+            fs.mkdirSync(d, { recursive: true });
+        } else {
+            // Clean files in image_data folders
+            if (d.includes('image_data')) {
+                fs.readdirSync(d).forEach(f => fs.unlinkSync(path.join(d, f)));
+            }
+        }
     });
 
     // 3. Copy question and meyar images
@@ -44,8 +51,6 @@ async function importEnglish() {
         fs.copyFileSync(sualSrc, path.join(rootDir, 'app_linux', 'public', 'image_question', '13', '195', 'SUAL.jpg'));
         fs.copyFileSync(sualSrc, path.join(rootDir, 'app_linux', 'public', 'image_question', '13', '195', '26.jpg'));
         console.log('Question image copied.');
-    } else {
-        console.warn('Warning: SUAL.jpg not found at', sualSrc);
     }
 
     if (fs.existsSync(meyarSrc)) {
@@ -54,8 +59,6 @@ async function importEnglish() {
         fs.copyFileSync(meyarSrc, path.join(rootDir, 'app_linux', 'public', 'image_meyar', '13', '195', 'MEYAR.jpg'));
         fs.copyFileSync(meyarSrc, path.join(rootDir, 'app_linux', 'public', 'image_meyar', '13', '195', '26.jpg'));
         console.log('Meyar image copied.');
-    } else {
-        console.warn('Warning: MEYAR.jpg not found at', meyarSrc);
     }
 
     // 4. Insert exam_tasks record
@@ -76,7 +79,8 @@ async function importEnglish() {
     const availableFiles = fs.readdirSync(imgDir);
 
     const processedAids = new Set();
-    const worksList = [];
+    const stage1Works = []; // Rəyi olanlar
+    const stage2Works = []; // Rəyi olmayanlar
 
     for (let r = 1; r <= range.e.r; r++) {
         const fileCell = sheet[xlsx.utils.encode_cell({ r, c: 0 })];
@@ -88,12 +92,8 @@ async function importEnglish() {
         const aid = rawFile.split('_')[0].trim();
         if (!aid) continue;
 
-        // If aid already processed, update note if this row has note and previous didn't
+        // Duplicate row check
         if (processedAids.has(aid)) {
-            const existing = worksList.find(w => w.aid === aid);
-            if (existing && !existing.note && noteCell && (noteCell.h || noteCell.v)) {
-                existing.note = cleanHtmlNote(noteCell);
-            }
             continue;
         }
 
@@ -116,55 +116,63 @@ async function importEnglish() {
         }
 
         processedAids.add(aid);
-        worksList.push({
+
+        const workItem = {
             aid,
             sourceFile: matchedFile,
             cleanFileName: `${aid}.jpg`,
             score: isNaN(rawScore) ? 0 : rawScore,
             note: note || null
-        });
+        };
+
+        // Rəyi olanlar -> 1-ci hissə, rəyi olmayanlar -> 2-ci hissə
+        if (workItem.note) {
+            stage1Works.push(workItem);
+        } else {
+            stage2Works.push(workItem);
+        }
     }
 
-    console.log(`Parsed ${worksList.length} unique student works.`);
+    console.log(`Parsed ${stage1Works.length} Stage 1 works (rəyi olanlar).`);
+    console.log(`Parsed ${stage2Works.length} Stage 2 works (rəyi olmayanlar).`);
 
-    // 6. Copy writing images and insert into database
-    let insertedCount = 0;
-    for (const w of worksList) {
+    // 6. Copy writing images and insert into database for Stage 1
+    for (const w of stage1Works) {
         const srcPath = path.join(imgDir, w.sourceFile);
-
-        // Copy to stage 1 & 2
         const p1 = path.join(rootDir, 'public', 'image_data', '1', '13', w.cleanFileName);
-        const p2 = path.join(rootDir, 'public', 'image_data', '2', '13', w.cleanFileName);
         const l1 = path.join(rootDir, 'app_linux', 'public', 'image_data', '1', '13', w.cleanFileName);
-        const l2 = path.join(rootDir, 'app_linux', 'public', 'image_data', '2', '13', w.cleanFileName);
 
         fs.copyFileSync(srcPath, p1);
-        fs.copyFileSync(srcPath, p2);
         fs.copyFileSync(srcPath, l1);
-        fs.copyFileSync(srcPath, l2);
 
-        // Insert for stage 1
         await conn.query(
             `INSERT INTO student_works 
              (task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, max_score, etalon_note)
              VALUES (?, 13, '195', '26', 1, ?, ?, ?, ?, 5, ?)`,
             [taskId, w.aid, w.cleanFileName, `/public/image_data/1/13/${w.cleanFileName}`, w.score, w.note]
         );
+    }
 
-        // Insert for stage 2
+    // 7. Copy writing images and insert into database for Stage 2
+    for (const w of stage2Works) {
+        const srcPath = path.join(imgDir, w.sourceFile);
+        const p2 = path.join(rootDir, 'public', 'image_data', '2', '13', w.cleanFileName);
+        const l2 = path.join(rootDir, 'app_linux', 'public', 'image_data', '2', '13', w.cleanFileName);
+
+        fs.copyFileSync(srcPath, p2);
+        fs.copyFileSync(srcPath, l2);
+
         await conn.query(
             `INSERT INTO student_works 
              (task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, max_score, etalon_note)
              VALUES (?, 13, '195', '26', 2, ?, ?, ?, ?, 5, ?)`,
-            [taskId, w.aid, w.cleanFileName, `/public/image_data/2/13/${w.cleanFileName}`, w.score, w.note]
+            [taskId, w.aid, w.cleanFileName, `/public/image_data/2/13/${w.cleanFileName}`, w.score, null]
         );
-
-        insertedCount++;
     }
 
-    console.log(`Successfully inserted ${insertedCount} student works for both Stage 1 and Stage 2 (total ${insertedCount * 2} rows).`);
+    console.log(`Successfully inserted ${stage1Works.length} works for Stage 1 and ${stage2Works.length} works for Stage 2!`);
 
-    // 7. Update encoder.xlsx
+    // 8. Update encoder.xlsx
     const mainEncoderPath = path.join(rootDir, 'encoder.xlsx');
     if (fs.existsSync(mainEncoderPath)) {
         try {
@@ -172,8 +180,8 @@ async function importEnglish() {
             const encRows = [
                 ['AID', 'Şagird Kodu', 'Fənn', 'Əsas Sual', 'Qiymət', 'Rəy / İzah']
             ];
-            for (const w of worksList) {
-                // In encoder.xlsx, note text
+            const allWorks = [...stage1Works, ...stage2Works];
+            for (const w of allWorks) {
                 const plainNote = w.note ? w.note.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim() : '';
                 encRows.push([
                     w.aid,
@@ -190,7 +198,6 @@ async function importEnglish() {
                 encWb.SheetNames.push('195');
             }
             xlsx.writeFile(encWb, mainEncoderPath);
-            // Copy to app_linux if exists
             const linuxEncoderPath = path.join(rootDir, 'app_linux', 'encoder.xlsx');
             if (fs.existsSync(path.dirname(linuxEncoderPath))) {
                 fs.copyFileSync(mainEncoderPath, linuxEncoderPath);
@@ -202,7 +209,7 @@ async function importEnglish() {
     }
 
     await conn.end();
-    console.log('Database connection closed. Import completed successfully!');
+    console.log('Import completed successfully!');
 }
 
 function cleanHtmlNote(cell) {
