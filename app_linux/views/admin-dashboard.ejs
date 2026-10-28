@@ -2080,7 +2080,7 @@
                                                                             title="Müəllimin yazdığı balı redaktə etmək üçün seçin">
                                                                         <% 
                                                                             const maxBalLimit = (e.maxScore !== undefined && e.maxScore !== null) ? Number(e.maxScore) : 2;
-                                                                            const isEngSubj = (Number(t.SUBJ) === 13 || String(t.SUBJ) === 'İngilis dili') || (e.subj && Number(e.subj) === 13) || maxBalLimit === 5;
+                                                                            const isEngSubj = (Number(s.subj) === 13 || String(s.subj) === 'İngilis dili' || String(s.subjName) === 'İngilis dili') || (e.subj && Number(e.subj) === 13) || maxBalLimit === 5;
                                                                             const scoreStep = isEngSubj ? 0.5 : 1;
                                                                             const allowedScores = [];
                                                                             for (let b = 0; b <= maxBalLimit + 0.0001; b = Number((b + scoreStep).toFixed(1))) allowedScores.push(String(b));
