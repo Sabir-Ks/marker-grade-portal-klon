@@ -2080,14 +2080,17 @@
                                                                             title="Müəllimin yazdığı balı redaktə etmək üçün seçin">
                                                                         <% 
                                                                             const maxBalLimit = (e.maxScore !== undefined && e.maxScore !== null) ? Number(e.maxScore) : 2;
+                                                                            const isEngSubj = (Number(t.SUBJ) === 13 || String(t.SUBJ) === 'İngilis dili') || (e.subj && Number(e.subj) === 13) || maxBalLimit === 5;
+                                                                            const scoreStep = isEngSubj ? 0.5 : 1;
                                                                             const allowedScores = [];
-                                                                            for (let b = 0; b <= maxBalLimit; b++) allowedScores.push(String(b));
+                                                                            for (let b = 0; b <= maxBalLimit + 0.0001; b = Number((b + scoreStep).toFixed(1))) allowedScores.push(String(b));
                                                                         %>
                                                                         <% if (!allowedScores.includes(curScoreStr) && curScoreStr !== '') { %>
                                                                             <option value="<%= curScoreStr %>" selected>✏️ <%= curScoreStr %> bal</option>
                                                                         <% } %>
-                                                                        <% for (let b = 0; b <= maxBalLimit; b++) { %>
-                                                                            <option value="<%= b %>" <%= curScoreStr === String(b) ? 'selected' : '' %>>✏️ <%= b %> bal</option>
+                                                                        <% for (let b = 0; b <= maxBalLimit + 0.0001; b = Number((b + scoreStep).toFixed(1))) { %>
+                                                                            <% const bValStr = String(b); %>
+                                                                            <option value="<%= bValStr %>" <%= (curScoreStr !== '' && parseFloat(curScoreStr) === b) ? 'selected' : '' %>>✏️ <%= bValStr %> bal</option>
                                                                         <% } %>
                                                                     </select>
                                                                     <span class="eval-save-toast" data-eval-toast="<%= e.id %>">✓</span>
@@ -2128,7 +2131,7 @@
                                                                         </div>
                                                                         <div class="diff-block etalon">
                                                                             <span class="diff-title">📋 Excel Etalon Rəy (encoder.xlsx):</span>
-                                                                            <div><%= e.realNote || '<i>Etalon qeyd mövcud deyil</i>' %></div>
+                                                                            <div style="white-space: pre-wrap; word-break: break-word;"><%- e.realNote || '<i>Etalon qeyd mövcud deyil</i>' %></div>
                                                                         </div>
                                                                     <% } else if (s.stage === 2 && s.part === 2) { %>
                                                                         <div class="diff-block initial">
@@ -2147,7 +2150,7 @@
                                                                         <% if (e.realNote) { %>
                                                                             <div class="diff-block etalon">
                                                                                 <span class="diff-title">📋 Excel Etalon Rəy (encoder.xlsx):</span>
-                                                                                <div><%= e.realNote %></div>
+                                                                                <div style="white-space: pre-wrap; word-break: break-word;"><%- e.realNote %></div>
                                                                             </div>
                                                                         <% } %>
                                                                     <% } %>
@@ -2634,19 +2637,22 @@
             renderModalContent();
         }
 
-        function buildScoreEditHtml(evalId, curScore, maxScore = 2) {
+        function buildScoreEditHtml(evalId, curScore, maxScore = 2, subjId = null) {
             const curScoreStr = (curScore !== '' && curScore !== null && curScore !== undefined && curScore !== 'undefined') ? String(curScore).trim() : '0';
             const limit = (maxScore !== undefined && maxScore !== null && !isNaN(Number(maxScore))) ? Number(maxScore) : 2;
+            const isEng = (subjId && (Number(subjId) === 13 || String(subjId) === 'İngilis dili')) || limit === 5;
+            const step = isEng ? 0.5 : 1;
             const valid = [];
-            for (let b = 0; b <= limit; b++) valid.push(String(b));
+            for (let b = 0; b <= limit + 0.0001; b = Number((b + step).toFixed(1))) valid.push(String(b));
 
             const customOpt = (!valid.includes(curScoreStr) && curScoreStr !== '')
                 ? `<option value="${curScoreStr}" selected>✏️ ${curScoreStr} bal</option>`
                 : '';
 
             let optsHtml = customOpt;
-            for (let b = 0; b <= limit; b++) {
-                optsHtml += `<option value="${b}" ${curScoreStr === String(b) ? 'selected' : ''}>✏️ ${b} bal</option>`;
+            for (let b = 0; b <= limit + 0.0001; b = Number((b + step).toFixed(1))) {
+                const bValStr = String(b);
+                optsHtml += `<option value="${bValStr}" ${(curScoreStr !== '' && parseFloat(curScoreStr) === b) ? 'selected' : ''}>✏️ ${bValStr} bal</option>`;
             }
 
             return `

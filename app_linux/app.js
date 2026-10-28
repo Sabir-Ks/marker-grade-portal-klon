@@ -301,9 +301,11 @@ async function syncDatabaseSqlSafely(forceSyncWorks = false) {
             const [chemCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 12');
             const [bioCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 10');
             const [azCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 1');
+            const [engCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 13');
             const hasChemWorks = !forceSyncWorks && (chemCountRows[0]?.cnt || 0) >= 124;
             const hasBioWorks = !forceSyncWorks && (bioCountRows[0]?.cnt || 0) >= 110;
             const hasAzWorks = !forceSyncWorks && (azCountRows[0]?.cnt || 0) >= 250;
+            const hasEngWorks = !forceSyncWorks && (engCountRows[0]?.cnt || 0) >= 114;
 
             for (const stmt of statements) {
                 // Heç bir halda markers14 cədvəlindən müəllimləri silmə (Linux-da işləmiş müəllimlər qorunsun)

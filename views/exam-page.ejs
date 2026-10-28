@@ -706,11 +706,13 @@
         .etalon-content {
             font-size: 13.5px;
             color: #431407;
-            line-height: 1.55;
+            line-height: 1.6;
             background: #ffffff;
-            padding: 10px 12px;
+            padding: 12px 14px;
             border-radius: 6px;
             border: 1px solid #ffedd5;
+            white-space: pre-wrap;
+            word-break: break-word;
         }
         .etalon-hint {
             margin-top: 8px;
@@ -1346,9 +1348,14 @@
                                     const taskMax = (task && task.maxScore !== undefined && task.maxScore !== null) 
                                         ? Number(task.maxScore) 
                                         : 2; 
+                                    const isEnglishSubj = (user && (Number(user.SUBJ) === 13 || String(user.SUBJ) === 'İngilis dili')) 
+                                        || (task && Number(task.subj) === 13)
+                                        || taskMax === 5;
+                                    const scoreStep = isEnglishSubj ? 0.5 : 1;
                                 %>
-                                <% for (let b = 0; b <= taskMax; b++) { %>
-                                    <option value="<%= b %>" <%= initialScore === String(b) ? 'selected' : '' %>><%= b %> bal</option>
+                                <% for (let b = 0; b <= taskMax + 0.0001; b = Number((b + scoreStep).toFixed(1))) { %>
+                                    <% const bValStr = String(b); %>
+                                    <option value="<%= bValStr %>" <%= (initialScore !== '' && parseFloat(initialScore) === b) ? 'selected' : '' %>><%= bValStr %> bal</option>
                                 <% } %>
                             </select>
                         </div>
@@ -1367,7 +1374,7 @@
                                     </div>
                                     <% if (hasEncNote) { %>
                                         <div class="etalon-content">
-                                            <%= task.encoderNote %>
+                                            <%- task.encoderNote %>
                                         </div>
                                     <% } %>
                                     <div class="etalon-hint">
