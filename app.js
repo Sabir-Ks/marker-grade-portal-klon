@@ -1461,7 +1461,7 @@ app.get('/exam', async (request, response) => {
                         console.error('Subj 1 stage 1 task selection error:', e);
                     }
                 } else if (Number(user.SUBJ) === 13) {
-                    // İngilis dili üçün xüsusi bölgü: 2 köhnə ingilis (imtahan 195) + 3 yeni ingilis (imtahan 204, 205, 208) - cəmi 5 tapşırıq
+                    // İngilis dili üçün xüsusi bölgü: ilk 3 tapşırıq yeni ingilis (ingilis_yeni: 204, 205, 208), son 2 tapşırıq köhnə ingilis (195)
                     try {
                         const [oldRows] = await db.query(
                             "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 1 AND exam = '195'"
@@ -1471,7 +1471,8 @@ app.get('/exam', async (request, response) => {
                         );
                         const sampledOld = getRandomSample(oldRows.map(r => r.file_name), 2);
                         const sampledNew = getRandomSample(newRows.map(r => r.file_name), 3);
-                        selectedFiles = getRandomSample([...sampledOld, ...sampledNew], 5);
+                        // İlk 3 tapşırıq ingilis_yeni-dən ardıcıl gəlsin, son 2 tapşırıq köhnə ingilisdən
+                        selectedFiles = [...sampledNew, ...sampledOld];
                     } catch (e) {
                         console.error('Subj 13 stage 1 task selection error:', e);
                     }
@@ -1565,7 +1566,7 @@ app.get('/exam', async (request, response) => {
                         console.error('Subj 1 stage 2 task selection error:', e);
                     }
                 } else if (Number(user.SUBJ) === 13) {
-                    // İngilis dili üçün xüsusi bölgü: 5 köhnə ingilis (imtahan 195) + 5 yeni ingilis (imtahan 204, 205, 208) - cəmi 10 tapşırıq
+                    // İngilis dili üçün xüsusi bölgü: ilk 5 tapşırıq yeni ingilis (ingilis_yeni: 204, 205, 208), son 5 tapşırıq köhnə ingilis (195)
                     try {
                         const [oldRows] = await db.query(
                             "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 2 AND exam = '195'"
@@ -1575,7 +1576,8 @@ app.get('/exam', async (request, response) => {
                         );
                         const sampledOld = getRandomSample(oldRows.map(r => r.file_name), 5);
                         const sampledNew = getRandomSample(newRows.map(r => r.file_name), 5);
-                        selectedFiles = getRandomSample([...sampledOld, ...sampledNew], 10);
+                        // İlk 5 tapşırıq ingilis_yeni-dən ardıcıl gəlsin, son 5 tapşırıq köhnə ingilisdən
+                        selectedFiles = [...sampledNew, ...sampledOld];
                     } catch (e) {
                         console.error('Subj 13 stage 2 task selection error:', e);
                     }
