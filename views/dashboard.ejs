@@ -757,6 +757,12 @@
                 </div>
             </div>
 
+            <%
+                const isEnglishSubj = (typeof userSubj !== 'undefined' && Number(userSubj) === 13)
+                    || (typeof user !== 'undefined' && Number(user.SUBJ) === 13)
+                    || (typeof SUBJ === 'string' && (SUBJ.includes('İngilis') || SUBJ.includes('ingilis')));
+                const stage2Count = isEnglishSubj ? 10 : 25;
+            %>
             <!-- 2-ci MƏRHƏLƏ KARTI -->
             <div class="stage-card">
                 <div class="stage-header">
@@ -776,10 +782,10 @@
                             <div class="part-name">
                                 <span>1-ci Hissə: Kütləvi Yoxlama</span>
                             </div>
-                            <span class="task-badge">25 yazı işi (Təsadüfi)</span>
+                            <span class="task-badge"><%= stage2Count %> yazı işi (Təsadüfi)</span>
                         </div>
                         <p class="part-desc">
-                            Sistem tərəfindən təsadüfi olaraq 25 yazı işi seçilir. Hər yazı işi üçün müstəqil bal və ətraflı rəy daxil edilir. Bütün qiymətləndirmələr sistemdə qeydə alınır.
+                            Sistem tərəfindən təsadüfi olaraq <%= stage2Count %> yazı işi seçilir. Hər yazı işi üçün müstəqil bal və ətraflı rəy daxil edilir. Bütün qiymətləndirmələr sistemdə qeydə alınır.
                         </p>
                         <div class="part-bottom">
                             <% if (progress.s2p1_completed) { %>
@@ -787,7 +793,7 @@
                                 <span style="font-size: 12px; color: #15803d; font-weight: 600;">Qeydə alındı</span>
                             <% } else if (progress.s2p1_unlocked) { %>
                                 <span class="status-pill pending">● İştirak üçün hazırdır</span>
-                                <button type="button" class="btn-join" onclick="openExamModal(2, 1, 25, 'Təsadüfi seçilmiş 25 yazı işi', 'Kütləvi Qiymətləndirmə')">
+                                <button type="button" class="btn-join" onclick="openExamModal(2, 1, <%= stage2Count %>, 'Təsadüfi seçilmiş <%= stage2Count %> yazı işi', 'Kütləvi Qiymətləndirmə')">
                                     Qoşul →
                                 </button>
                             <% } else { %>
@@ -803,10 +809,10 @@
                             <div class="part-name">
                                 <span>2-ci Hissə: Etalon Qeydləri və Balları ilə Müqayisə</span>
                             </div>
-                            <span class="task-badge">Həmin 25 yazı işi (Eyni sıra ilə)</span>
+                            <span class="task-badge">Həmin <%= stage2Count %> yazı işi (Eyni sıra ilə)</span>
                         </div>
                         <p class="part-desc">
-                            1-ci hissədə qiymətləndirdiyiniz 25 tapşırıq təkrar təqdim olunur. Əvvəl verdiyiniz bal və rəy göstərilir, həmçinin etalon qiymətləndirmə balları təqdim olunur. Siz etalon balları nəzərə alaraq verdiyiniz balı və rəyi dəyişə və ya təsdiq edə bilərsiniz.
+                            1-ci hissədə qiymətləndirdiyiniz <%= stage2Count %> tapşırıq təkrar təqdim olunur. Əvvəl verdiyiniz bal və rəy göstərilir, həmçinin etalon qiymətləndirmə balları təqdim olunur. Siz etalon balları nəzərə alaraq verdiyiniz balı və rəyi dəyişə və ya təsdiq edə bilərsiniz.
                         </p>
                         <div class="part-bottom">
                             <% if (progress.s2p2_completed) { %>
@@ -814,7 +820,7 @@
                                 <span style="font-size: 12px; color: #15803d; font-weight: 600;">Qeydə alındı</span>
                             <% } else if (progress.s2p2_unlocked) { %>
                                 <span class="status-pill pending">● İştirak üçün hazırdır</span>
-                                <button type="button" class="btn-join btn-part2" onclick="openExamModal(2, 2, 25, '1-ci hissədəki 25 yazı işi (eyni ardıcıllıqla)', 'Etalon Qeydləri və Balları ilə Müqayisə')">
+                                <button type="button" class="btn-join btn-part2" onclick="openExamModal(2, 2, <%= stage2Count %>, '1-ci hissədəki <%= stage2Count %> yazı işi (eyni ardıcıllıqla)', 'Etalon Qeydləri və Balları ilə Müqayisə')">
                                     Qoşul →
                                 </button>
                             <% } else { %>
@@ -922,13 +928,13 @@
                 `;
             } else if (stage === 2 && part === 1) {
                 instructionList.innerHTML = `
-                    <li>Sistem tərəfindən təsadüfi olaraq <strong>25 yazı işi</strong> seçiləcək.</li>
-                    <li>Bütün 25 tapşırıq üçün müstəqil bal və rəy daxil edilir.</li>
+                    <li>Sistem tərəfindən təsadüfi olaraq <strong>${count} yazı işi</strong> seçiləcək.</li>
+                    <li>Bütün ${count} tapşırıq üçün müstəqil bal və rəy daxil edilir.</li>
                     <li>Qiymətləndirmə tamamlandıqda nəticələr sistemdə qeydə alınır və 2-ci hissə aktivləşir.</li>
                 `;
             } else if (stage === 2 && part === 2) {
                 instructionList.innerHTML = `
-                    <li>2-ci mərhələnin 1-ci hissəsində qiymətləndirdiyiniz <strong>həmin 25 tapşırıq eyni ardıcıllıqla</strong> təqdim olunacaq.</li>
+                    <li>2-ci mərhələnin 1-ci hissəsində qiymətləndirdiyiniz <strong>həmin ${count} tapşırıq eyni ardıcıllıqla</strong> təqdim olunacaq.</li>
                     <li>Siz əvvəl verdiyiniz <strong>balı və yazdığınız rəyi</strong> ekranda görəcəksiniz.</li>
                     <li>Burada nümunə rəylər olmayacaq, sadəcə verdiyiniz balı və rəyi dəyişə və ya təsdiq edə bilərsiniz.</li>
                     <li>Tamamladıqda bütün qiymətləndirmələr uğurla yekunlaşacaq.</li>

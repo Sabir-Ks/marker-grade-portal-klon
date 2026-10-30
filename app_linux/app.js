@@ -1268,6 +1268,8 @@ app.get('/dashboard', async (request, response) => {
             SAA: user.SAA,
             FIN: user.FIN,
             SUBJ: getSubjectName(user.SUBJ),
+            userSubj: user.SUBJ,
+            user: user,
             progress: progress,
             percent: percent
         });
@@ -1458,6 +1460,21 @@ app.get('/exam', async (request, response) => {
                     } catch (e) {
                         console.error('Subj 1 stage 1 task selection error:', e);
                     }
+                } else if (Number(user.SUBJ) === 13) {
+                    // İngilis dili üçün xüsusi bölgü: 2 köhnə ingilis (imtahan 195) + 3 yeni ingilis (imtahan 204, 205, 208) - cəmi 5 tapşırıq
+                    try {
+                        const [oldRows] = await db.query(
+                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 1 AND exam = '195'"
+                        );
+                        const [newRows] = await db.query(
+                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 1 AND exam != '195'"
+                        );
+                        const sampledOld = getRandomSample(oldRows.map(r => r.file_name), 2);
+                        const sampledNew = getRandomSample(newRows.map(r => r.file_name), 3);
+                        selectedFiles = getRandomSample([...sampledOld, ...sampledNew], 5);
+                    } catch (e) {
+                        console.error('Subj 13 stage 1 task selection error:', e);
+                    }
                 }
 
                 if (selectedFiles.length === 0) {
@@ -1547,6 +1564,21 @@ app.get('/exam', async (request, response) => {
                     } catch (e) {
                         console.error('Subj 1 stage 2 task selection error:', e);
                     }
+                } else if (Number(user.SUBJ) === 13) {
+                    // İngilis dili üçün xüsusi bölgü: 5 köhnə ingilis (imtahan 195) + 5 yeni ingilis (imtahan 204, 205, 208) - cəmi 10 tapşırıq
+                    try {
+                        const [oldRows] = await db.query(
+                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 2 AND exam = '195'"
+                        );
+                        const [newRows] = await db.query(
+                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 2 AND exam != '195'"
+                        );
+                        const sampledOld = getRandomSample(oldRows.map(r => r.file_name), 5);
+                        const sampledNew = getRandomSample(newRows.map(r => r.file_name), 5);
+                        selectedFiles = getRandomSample([...sampledOld, ...sampledNew], 10);
+                    } catch (e) {
+                        console.error('Subj 13 stage 2 task selection error:', e);
+                    }
                 }
 
                 if (selectedFiles.length === 0) {
@@ -1565,7 +1597,8 @@ app.get('/exam', async (request, response) => {
                         workFiles = (await fs.readdir(folder2)).filter(f => f.toLowerCase().endsWith('.jpg'));
                     }
 
-                    selectedFiles = getRandomSample(workFiles, 25);
+                    const defaultSampleSize = Number(user.SUBJ) === 13 ? 10 : 25;
+                    selectedFiles = getRandomSample(workFiles, defaultSampleSize);
                 }
 
                 tasks = selectedFiles.map(file => buildTaskFromFilename(file, urlPrefix, user));
@@ -2129,8 +2162,8 @@ app.get('/admin', requireAdmin, async (request, response) => {
             let stageLabel = '';
             if (s.stage === 1 && s.part === 1) stageLabel = 'Mərhələ 1, Hissə 1 (İlkin)';
             else if (s.stage === 1 && s.part === 2) stageLabel = 'Mərhələ 1, Hissə 2 (Müqayisə)';
-            else if (s.stage === 2 && s.part === 1) stageLabel = 'Mərhələ 2, Hissə 1 (Kütləvi - 25 sual)';
-            else if (s.stage === 2 && s.part === 2) stageLabel = 'Mərhələ 2, Hissə 2 (Təkrar Yoxlama - 25 sual)';
+            else if (s.stage === 2 && s.part === 1) stageLabel = `Mərhələ 2, Hissə 1 (Kütləvi - ${sEvals.length} sual)`;
+            else if (s.stage === 2 && s.part === 2) stageLabel = `Mərhələ 2, Hissə 2 (Təkrar Yoxlama - ${sEvals.length} sual)`;
             else stageLabel = `Mərhələ ${s.stage}, Hissə ${s.part}`;
 
             answersSessions.push({
@@ -2350,8 +2383,8 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             let stageLabel = '';
             if (s.stage === 1 && s.part === 1) stageLabel = 'Mərhələ 1, Hissə 1 (İlkin)';
             else if (s.stage === 1 && s.part === 2) stageLabel = 'Mərhələ 1, Hissə 2 (Müqayisə)';
-            else if (s.stage === 2 && s.part === 1) stageLabel = 'Mərhələ 2, Hissə 1 (Kütləvi - 25 sual)';
-            else if (s.stage === 2 && s.part === 2) stageLabel = 'Mərhələ 2, Hissə 2 (Təkrar Yoxlama - 25 sual)';
+            else if (s.stage === 2 && s.part === 1) stageLabel = `Mərhələ 2, Hissə 1 (Kütləvi - ${(evalsBySession[s.id] || []).length} sual)`;
+            else if (s.stage === 2 && s.part === 2) stageLabel = `Mərhələ 2, Hissə 2 (Təkrar Yoxlama - ${(evalsBySession[s.id] || []).length} sual)`;
             else stageLabel = `Mərhələ ${s.stage}, Hissə ${s.part}`;
 
             const createdStr = s.created_at ? new Date(s.created_at).toISOString().replace('T', ' ').substring(0, 19) : '';

@@ -1217,7 +1217,7 @@
         </div>
 
         <div class="drawer-body">
-            <div class="page-tabs <%= images.length === 25 ? 'matrix-5x5' : 'row-flex' %>">
+            <div class="page-tabs <%= images.length >= 10 ? 'matrix-5x5' : 'row-flex' %>">
                 <% images.forEach((img, idx) => { 
                     const task = (typeof tasks !== 'undefined' && tasks && tasks[idx]) ? tasks[idx] : null;
                     const hasInitialScore = task && task.initialScore !== undefined && String(task.initialScore) !== '';
