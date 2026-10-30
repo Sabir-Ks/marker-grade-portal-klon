@@ -713,6 +713,7 @@
             border: 1px solid #ffedd5;
             white-space: pre-wrap;
             word-break: break-word;
+            text-indent: 4ch;
         }
         .etalon-hint {
             margin-top: 8px;
@@ -1373,9 +1374,7 @@
                                         <% } %>
                                     </div>
                                     <% if (hasEncNote) { %>
-                                        <div class="etalon-content">
-                                            <%- task.encoderNote %>
-                                        </div>
+                                        <div class="etalon-content"><%- String(task.encoderNote || '').trim() %></div>
                                     <% } %>
                                     <div class="etalon-hint">
                                         ℹ️ Aşağıdakı sahədə 1-ci hissədə yazdığınız bal və rəy göstərilir. Etalon qiymətləndirməni nəzərə alaraq balınızı və rəyinizi dəqiqləşdirə bilərsiniz.
