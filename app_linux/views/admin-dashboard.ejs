@@ -1665,7 +1665,7 @@
             <% if (adminSubjects && adminSubjects.length > 1) { %>
                 <div class="subj-selector-container">
                     <label for="adminSubjSelect" class="subj-selector-label">📚 Fənn:</label>
-                    <select id="adminSubjSelect" class="admin-subj-select" onchange="onAdminSubjChange(this.value)">
+                    <select id="adminSubjSelect" class="admin-subj-select" autocomplete="off" onchange="onAdminSubjChange(this.value)">
                         <option value="all" <%= selectedSubj === 'all' ? 'selected' : '' %>>
                             🌐 <%= isSuperAdmin ? 'Bütün Fənlər' : 'Bütün Fənlərim' %>
                         </option>
@@ -3755,8 +3755,26 @@
 
         // ==================== FƏNN SEÇİMİ VƏ MARKER İDARƏETMƏSİ ====================
         function onAdminSubjChange(val) {
-            window.location.href = '/admin?subj=' + encodeURIComponent(val);
+            const targetUrl = (val === 'all' || !val) ? '/admin' : ('/admin?subj=' + encodeURIComponent(val));
+            window.location.href = targetUrl;
         }
+
+        // Brauzer kesh və form bərpasında fənn seçiminin düzgün qalmasını təmin edirik
+        (function syncAdminSubjSelect() {
+            const currentSubj = "<%= selectedSubj %>";
+            const applySync = () => {
+                const sel = document.getElementById("adminSubjSelect");
+                if (sel) {
+                    sel.value = currentSubj;
+                }
+            };
+            if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", applySync);
+            } else {
+                applySync();
+            }
+            window.addEventListener("pageshow", applySync);
+        })();
 
         function openAddMarkerModal() {
             const form = document.getElementById('addMarkerForm');

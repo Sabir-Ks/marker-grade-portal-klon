@@ -1918,6 +1918,11 @@ app.get('/admin/logout', (request, response) => {
 // Admin əsas paneli
 app.get('/admin', requireAdmin, async (request, response) => {
     try {
+        // Brauzer keshinin qarşısını alırıq ki, fənn dəyişəndə səhifə dərhal və düzgün yenilənsin
+        response.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        response.set('Pragma', 'no-cache');
+        response.set('Expires', '0');
+
         const adminUser = request.session.adminUser || 'aydin.dim14';
         const adminInfo = ADMIN_ACCOUNTS[adminUser] || {
             password: '',
