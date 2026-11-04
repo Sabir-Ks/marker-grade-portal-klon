@@ -1964,6 +1964,55 @@ app.get('/admin', requireAdmin, async (request, response) => {
             }
         }
 
+        // Fənn filtri ilə hər yazı işinin tamamlanmış imtahanlarda neçə müəllimə getdiyini hesablayırıq
+        let worksDistribution = [];
+        try {
+            let worksSubjFilterSql = '';
+            let worksSubjFilterParams = [];
+            if (selectedSubj !== 'all') {
+                worksSubjFilterSql = 'WHERE w.subj = ?';
+                worksSubjFilterParams.push(selectedSubj);
+            } else if (!isSuperAdmin) {
+                worksSubjFilterSql = 'WHERE w.subj IN (?)';
+                worksSubjFilterParams.push(adminInfo.allowedSubjs);
+            }
+
+            const distSql = `
+                SELECT 
+                    w.id as work_id,
+                    w.file_name,
+                    w.subj,
+                    w.exam,
+                    w.task_number,
+                    w.stage,
+                    w.sub_field,
+                    w.pupil_code,
+                    w.real_score,
+                    w.etalon_note,
+                    w.image_path,
+                    COUNT(DISTINCT e.marker_fin) as completed_teachers_count,
+                    GROUP_CONCAT(DISTINCT CONCAT(e.marker_saa, ' (', e.marker_fin, ')') ORDER BY e.marker_saa SEPARATOR ' • ') as completed_teachers_names
+                FROM student_works w
+                LEFT JOIN (
+                    SELECT e_sub.file_name, e_sub.stage, e_sub.marker_fin, e_sub.marker_saa
+                    FROM exam_evaluations e_sub
+                    INNER JOIN exam_sessions s_sub 
+                        ON (e_sub.session_id = s_sub.id AND s_sub.status = 'completed')
+                ) e ON (e.file_name = w.file_name AND e.stage = w.stage)
+                ${worksSubjFilterSql}
+                GROUP BY w.id, w.file_name, w.subj, w.exam, w.task_number, w.stage, w.sub_field, w.pupil_code, w.real_score, w.etalon_note, w.image_path
+                ORDER BY completed_teachers_count DESC, w.stage ASC, w.exam ASC, w.task_number ASC
+            `;
+
+            const [distRows] = await db.query(distSql, worksSubjFilterParams);
+            worksDistribution = distRows.map(r => ({
+                ...r,
+                subj_name: getSubjectName(r.subj)
+            }));
+        } catch (e) {
+            console.error('Yazı işləri paylanma statistikasında xəta:', e);
+        }
+
         // Fənn filtri ilə müəllimləri sorğulayırıq
         let teachers = [];
         if (selectedSubj === 'all') {
@@ -2212,7 +2261,8 @@ app.get('/admin', requireAdmin, async (request, response) => {
             totalDraftsCount,
             changedReviewsCount: Object.keys(changedTeachersMap).length,
             teachers: teacherList,
-            answersSessions: answersSessions
+            answersSessions: answersSessions,
+            worksDistribution: worksDistribution
         });
     } catch (err) {
         console.error('Admin paneli yüklənərkən xəta:', err);
