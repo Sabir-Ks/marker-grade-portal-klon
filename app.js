@@ -2159,6 +2159,12 @@ app.get('/admin', requireAdmin, async (request, response) => {
         let s2p2Count = 0;
         let totalDraftsCount = 0;
 
+        const ratedTeachersFinSet = new Set(
+            allEvaluations
+                .filter(e => e.admin_rating && String(e.admin_rating).trim() !== '')
+                .map(e => e.marker_fin)
+        );
+
         const teacherList = teachers.map(t => {
             const userSessions = sessionMap[t.FIN] || {};
             const s1p1 = !!userSessions['1_1'];
@@ -2196,7 +2202,9 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 draft_s1p1,
                 draft_s1p2,
                 draft_s2p1,
-                draft_s2p2
+                draft_s2p2,
+                is_admin_saved: Boolean(t.is_admin_saved || ratedTeachersFinSet.has(t.FIN)),
+                hasAdminRating: Boolean(t.is_admin_saved || ratedTeachersFinSet.has(t.FIN))
             };
         });
 
@@ -2798,6 +2806,7 @@ app.post('/admin/api/reset', requireAdmin, async (request, response) => {
                 });
             } else {
                 await db.query('DELETE FROM exam_evaluations');
+                await db.query('UPDATE markers14 SET is_admin_saved = 0');
                 await db.query('DELETE FROM exam_sessions');
                 await db.query('DELETE FROM exam_drafts');
                 await db.query('DELETE FROM logs');
@@ -2820,6 +2829,7 @@ app.post('/admin/api/reset', requireAdmin, async (request, response) => {
                 }
             }
             await db.query('DELETE FROM exam_evaluations WHERE marker_fin = ?', [fin]);
+            await db.query('UPDATE markers14 SET is_admin_saved = 0 WHERE FIN = ?', [fin]);
             await db.query('DELETE FROM exam_sessions WHERE marker_fin = ?', [fin]);
             await db.query('DELETE FROM exam_drafts WHERE marker_fin = ?', [fin]);
             await db.query(`
@@ -2875,6 +2885,41 @@ app.post('/admin/api/recalculate-etalon', requireAdmin, async (request, response
             success: false,
             message: 'Yenidən hesablama zamanı xəta baş verdi: ' + err.message
         });
+    }
+});
+
+// Admin tərəfindən müəllimin qiymətləndirmələrini təsdiqləyib yadda saxlamaq
+app.post('/admin/api/teacher/save-evaluations', requireAdmin, async (request, response) => {
+    try {
+        const { fin } = request.body || {};
+        if (!fin) {
+            return response.status(400).json({ success: false, message: 'Müəllimin FİN kodu daxil edilməyib.' });
+        }
+
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { allowedSubjs: null };
+        const isSuperAdmin = (adminInfo.allowedSubjs === null);
+
+        const [mRows] = await db.query('SELECT * FROM markers14 WHERE FIN = ?', [fin]);
+        if (mRows.length === 0) {
+            return response.status(404).json({ success: false, message: 'Müəllim tapılmadı.' });
+        }
+
+        if (!isSuperAdmin && !adminInfo.allowedSubjs.includes(Number(mRows[0].SUBJ))) {
+            return response.status(403).json({ success: false, message: 'Bu fənnin müəllimini yadda saxlamaq hüququnuz yoxdur.' });
+        }
+
+        // markers14 cədvəlində is_admin_saved = 1 kimi qeyd edirik
+        await db.query('UPDATE markers14 SET is_admin_saved = 1 WHERE FIN = ?', [fin]);
+
+        return response.json({
+            success: true,
+            message: 'Müəllimin qiymətləndirməsi uğurla yadda saxlanıldı.',
+            fin
+        });
+    } catch (err) {
+        console.error('save-evaluations xətası:', err);
+        return response.status(500).json({ success: false, message: 'Server xətası baş verdi.' });
     }
 });
 

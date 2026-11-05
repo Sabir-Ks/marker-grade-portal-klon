@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS `markers14` (
   `SAA` varchar(100) DEFAULT NULL,
   `SUBJ` int DEFAULT NULL,
   `STATE` int DEFAULT 1,
+  `is_admin_saved` tinyint(1) DEFAULT 0,
   PRIMARY KEY (`FIN`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -1484,6 +1484,59 @@
             color: #0f172a;
             box-shadow: 0 1px 2px rgba(0,0,0,0.06);
         }
+        /* FIN kodu üçün açıq yaşıl çərçivə və vurğulama stili */
+        .fin-badge {
+            display: inline-block;
+            font-family: monospace;
+            font-weight: 700;
+            font-size: 13.5px;
+            color: #1e3a8a;
+            padding: 3px 9px;
+            border-radius: 6px;
+            border: 2px solid transparent;
+            transition: all 0.25s ease;
+        }
+        .fin-badge.fin-rated-green {
+            background-color: #dcfce7 !important;
+            color: #15803d !important;
+            border: 2px solid #4ade80 !important;
+            box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+        }
+
+        /* Qiymətləndirməni Yadda Saxla düyməsi */
+        .btn-save-evals {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            font-size: 13.5px;
+            font-weight: 600;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #f1f5f9;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+        .btn-save-evals:hover {
+            background: #e2e8f0;
+            color: #334155;
+        }
+        .btn-save-evals.active-green {
+            background: #16a34a !important;
+            border-color: #15803d !important;
+            color: #ffffff !important;
+            box-shadow: 0 2px 8px rgba(22, 163, 74, 0.35) !important;
+            cursor: pointer !important;
+            font-weight: 700 !important;
+        }
+        .btn-save-evals.active-green:hover {
+            background: #15803d !important;
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.45) !important;
+            transform: translateY(-1px);
+        }
+
         .btn-admin-rate.rate-tam.active {
             background: #16a34a !important;
             color: #ffffff !important;
@@ -1817,7 +1870,11 @@
                     <tbody>
                         <% teachers.forEach(t => { %>
                             <tr id="row-<%= t.FIN %>">
-                                <td><strong style="font-family: monospace; color: #1e3a8a;"><%= t.FIN %></strong></td>
+                                <td>
+                                    <span class="fin-badge <%= (t.hasAdminRating || t.is_admin_saved) ? 'fin-rated-green' : '' %>" id="fin-badge-<%= t.FIN %>" title="<%= (t.hasAdminRating || t.is_admin_saved) ? 'Qiymətləndirmə yadda saxlanılıb' : '' %>">
+                                        <%= t.FIN %>
+                                    </span>
+                                </td>
                                 <td><strong><%= t.SAA %></strong></td>
                                 <td><%= t.SUBJ_NAME %></td>
 
@@ -2324,6 +2381,18 @@
                 <div id="modalContentArea">
                     <!-- Dinamik doldurulur -->
                 </div>
+
+                <div class="modal-footer-sticky" style="margin-top: 20px; padding: 14px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <div style="font-size: 13px; color: #64748b;">
+                        💡 Tapşırıqlara qiymət verdikdən sonra <strong>Yadda Saxla</strong> düyməsinə klikləyin. Siyahıda markerin FİN kodu açıq yaşıl rəngdə vurğulanacaq.
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <button type="button" class="btn-cancel" onclick="closeDetailsModal()">Bağla</button>
+                        <button type="button" id="btnSaveTeacherEvaluationsBottom" class="btn-save-evals" onclick="saveCurrentTeacherEvaluations()">
+                            💾 Qiymətləndirməni Yadda Saxla
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -2338,6 +2407,7 @@
                     <span id="adminImgModalBadge" class="modal-badge-meta"></span>
                 </h3>
                 <div style="display: flex; align-items: center; gap: 10px;">
+                    <button type="button" class="btn-save-evals btn-save-img-modal" onclick="saveCurrentTeacherEvaluations()" style="padding: 5px 12px; font-size: 12px; border-radius: 6px;">💾 Yadda Saxla</button>
                     <a id="adminImgNewTabBtn" href="#" target="_blank" class="btn-open-external" title="Şəkli tam ekranda yeni tabda aç">
                         ↗️ Yeni tabda aç
                     </a>
@@ -2749,15 +2819,26 @@
                 currentTeacherData = data;
                 document.getElementById('modalTeacherTitle').textContent = `${data.teacher.SAA} (FİN: ${data.teacher.FIN})`;
 
+                const hasExistingRatings = [
+                    ...(data.s1p1 || []),
+                    ...(data.s1p2 || []),
+                    ...(data.s2p1 || []),
+                    ...(data.s2p2 || [])
+                ].some(e => e.admin_rating && String(e.admin_rating).trim() !== '');
+                const isAlreadySaved = Boolean((data.teacher && data.teacher.is_admin_saved) || hasExistingRatings);
+
                 document.getElementById('teacherBanner').innerHTML = `
                     <div>
                         <div style="font-size: 15px; font-weight: 700; color: #0f172a;">${data.teacher.SAA}</div>
                         <div style="font-size: 12px; color: #64748b;">FİN: ${data.teacher.FIN} | Fənn: ${data.teacher.SUBJ_NAME}</div>
                     </div>
-                    <div style="text-align: right;">
+                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                         <span class="badge ${data.hasChanges ? 'badge-changed' : 'badge-success'}">
                             ${data.hasChanges ? '✏️ 2-ci Hissədə Dəyişiklik Edilib' : '✓ Rəylər Olduğu Kimi Saxlanılıb'}
                         </span>
+                        <button type="button" id="btnSaveTeacherEvaluations" class="btn-save-evals ${isAlreadySaved ? 'active-green' : ''}" onclick="saveCurrentTeacherEvaluations()">
+                            💾 Qiymətləndirməni Yadda Saxla
+                        </button>
                     </div>
                 `;
 
@@ -3002,6 +3083,7 @@
             }
 
             container.innerHTML = html;
+            updateSaveButtonState();
         }
 
         function closeDetailsModal() {
@@ -3190,6 +3272,164 @@
             }
         }
 
+        
+        function updateSaveButtonState() {
+            let hasAnyRating = false;
+
+            // DOM-dakı aktiv düymələri yoxlayaq
+            const activeBtns = document.querySelectorAll('.btn-admin-rate.active');
+            if (activeBtns.length > 0) {
+                hasAnyRating = true;
+            }
+
+            if (!hasAnyRating && window.currentTeacherData) {
+                if (currentTeacherData.teacher && currentTeacherData.teacher.is_admin_saved) {
+                    hasAnyRating = true;
+                } else {
+                    const allEvals = [
+                        ...(currentTeacherData.s1p1 || []),
+                        ...(currentTeacherData.s1p2 || []),
+                        ...(currentTeacherData.s2p1 || []),
+                        ...(currentTeacherData.s2p2 || [])
+                    ];
+                    hasAnyRating = allEvals.some(e => e.admin_rating && String(e.admin_rating).trim() !== '');
+                }
+            }
+
+            const saveBtns = document.querySelectorAll('.btn-save-evals');
+            saveBtns.forEach(btn => {
+                if (hasAnyRating) {
+                    btn.classList.add('active-green');
+                } else {
+                    btn.classList.remove('active-green');
+                }
+            });
+        }
+
+        async function saveCurrentTeacherEvaluations() {
+            if (!currentTeacherData || !currentTeacherData.teacher || !currentTeacherData.teacher.FIN) {
+                alert('Müəllim məlumatı tapılmadı.');
+                return;
+            }
+
+            const fin = currentTeacherData.teacher.FIN;
+
+            // Ən azı 1 tapşırığın qiymətləndirildiyini yoxlayaq
+            let hasAnyRating = false;
+            const activeBtns = document.querySelectorAll('.btn-admin-rate.active');
+            if (activeBtns.length > 0) hasAnyRating = true;
+
+            if (!hasAnyRating && window.currentTeacherData) {
+                const allEvals = [
+                    ...(currentTeacherData.s1p1 || []),
+                    ...(currentTeacherData.s1p2 || []),
+                    ...(currentTeacherData.s2p1 || []),
+                    ...(currentTeacherData.s2p2 || [])
+                ];
+                hasAnyRating = allEvals.some(e => e.admin_rating && String(e.admin_rating).trim() !== '');
+            }
+
+            if (!hasAnyRating) {
+                alert('Zəhmət olmasa yadda saxlamazdan əvvəl ən azı bir tapşırığa qiymət verin (Tam, Qismən və ya Səhv).');
+                return;
+            }
+
+            try {
+                const saveBtns = document.querySelectorAll('.btn-save-evals');
+                saveBtns.forEach(b => {
+                    b.disabled = true;
+                    b.innerHTML = '⏳ Yadda saxlanılır...';
+                });
+
+                const res = await fetch('/admin/api/teacher/save-evaluations', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fin })
+                });
+                const data = await res.json();
+
+                if (!data.success) {
+                    alert('Xəta: ' + (data.message || 'Yadda saxlanılmadı.'));
+                    saveBtns.forEach(b => {
+                        b.disabled = false;
+                        b.innerHTML = '💾 Qiymətləndirməni Yadda Saxla';
+                    });
+                    return;
+                }
+
+                if (currentTeacherData && currentTeacherData.teacher) {
+                    currentTeacherData.teacher.is_admin_saved = 1;
+                }
+
+                // 1. Ana cədvəldə FİN-in ətrafını dərhal açıq yaşıl edirik
+                const finBadge = document.getElementById('fin-badge-' + fin);
+                if (finBadge) {
+                    finBadge.classList.add('fin-rated-green');
+                    finBadge.setAttribute('title', 'Qiymətləndirmə yadda saxlanılıb');
+                }
+
+                // 2. Düymələrin vizual feedback-i
+                saveBtns.forEach(b => {
+                    b.disabled = false;
+                    b.classList.add('active-green');
+                    b.innerHTML = '✅ Yadda saxlanıldı!';
+                });
+
+                setTimeout(() => {
+                    saveBtns.forEach(b => {
+                        b.innerHTML = '💾 Qiymətləndirməni Yadda Saxla';
+                    });
+                }, 2200);
+
+                showSaveToast(`Müəllimin qiymətləndirməsi uğurla yadda saxlanıldı! FİN (${fin}) siyahıda açıq yaşıl rənglə qeyd edildi.`);
+            } catch (err) {
+                console.error('saveCurrentTeacherEvaluations xətası:', err);
+                alert('Serverlə əlaqə xətası baş verdi.');
+                const saveBtns = document.querySelectorAll('.btn-save-evals');
+                saveBtns.forEach(b => {
+                    b.disabled = false;
+                    b.innerHTML = '💾 Qiymətləndirməni Yadda Saxla';
+                });
+            }
+        }
+
+        function showSaveToast(message, isError = false) {
+            let toast = document.getElementById('adminGlobalToast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'adminGlobalToast';
+                toast.style.cssText = `
+                    position: fixed;
+                    bottom: 24px;
+                    right: 24px;
+                    z-index: 99999;
+                    padding: 12px 20px;
+                    border-radius: 8px;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                    box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    transition: opacity 0.3s ease, transform 0.3s ease;
+                    opacity: 0;
+                    transform: translateY(15px);
+                    pointer-events: none;
+                `;
+                document.body.appendChild(toast);
+            }
+            toast.style.background = isError ? '#fee2e2' : '#dcfce7';
+            toast.style.color = isError ? '#991b1b' : '#166534';
+            toast.style.border = isError ? '1px solid #f87171' : '1px solid #86efac';
+            toast.innerHTML = (isError ? '⚠️ ' : '✅ ') + message;
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateY(0)';
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(15px)';
+            }, 3500);
+        }
+
         async function setAdminEvalRating(evalId, clickedRating, noteText) {
             if (!evalId) return;
             // Əgər artıq həmin düymə aktivdirsə və səbəb də göndərilməyibsə -> sıfırlamaq (toggle)
@@ -3212,6 +3452,15 @@
                     btn.classList.toggle('active', r === nextRating);
                 });
             });
+            // Optimistic local rating update
+            if (window.currentTeacherData) {
+                ['s1p1', 's1p2', 's2p1', 's2p2'].forEach(sk => {
+                    const tList = currentTeacherData[sk] || [];
+                    const it = tList.find(x => x.id == evalId);
+                    if (it) it.admin_rating = nextRating;
+                });
+            }
+            updateSaveButtonState();
 
             try {
                 const payload = { evalId, rating: nextRating };
@@ -3319,6 +3568,16 @@
                 const formattedScore = (data.score !== undefined && data.score !== null) ? data.score : (data.newScore || '0');
                 const realScore = data.realScore;
                 const isScoreMatch = data.isScoreMatch;
+
+                // Update local teacher score
+                if (window.currentTeacherData) {
+                    ['s1p1', 's1p2', 's2p1', 's2p2'].forEach(sk => {
+                        const tList = currentTeacherData[sk] || [];
+                        const it = tList.find(x => x.id == evalId);
+                        if (it) it.score = formattedScore;
+                    });
+                }
+                updateSaveButtonState();
 
                 // Bütün eyni evalId-li select-ləri sinxronlaşdır
                 document.querySelectorAll(`[data-eval-score-select="${evalId}"]`).forEach(sel => {
