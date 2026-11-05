@@ -231,6 +231,8 @@ async function initDatabase() {
                 file_name VARCHAR(255) NOT NULL,
                 image_path VARCHAR(255),
                 real_score DECIMAL(5,2) DEFAULT NULL,
+                max_score INT NOT NULL DEFAULT 2,
+                is_active TINYINT(1) NOT NULL DEFAULT 1,
                 etalon_note TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 INDEX idx_subj_stage (subj, stage),
@@ -258,6 +260,26 @@ async function initDatabase() {
             }
         } catch (colErr) {
             console.warn('max_score sütunları yoxlanılarkən xəbərdarlıq:', colErr.message);
+        }
+
+        try {
+            const [colsActive] = await db.query("SHOW COLUMNS FROM student_works LIKE 'is_active'");
+            if (colsActive.length === 0) {
+                await db.query("ALTER TABLE student_works ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1 AFTER max_score");
+                console.log("student_works cədvəlinə is_active sütunu uğurla əlavə edildi.");
+            }
+        } catch (colErr) {
+            console.warn('student_works is_active sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
+        }
+
+        try {
+            const [colsSaved] = await db.query("SHOW COLUMNS FROM markers14 LIKE 'is_admin_saved'");
+            if (colsSaved.length === 0) {
+                await db.query("ALTER TABLE markers14 ADD COLUMN is_admin_saved TINYINT(1) DEFAULT 0");
+                console.log("markers14 cədvəlinə is_admin_saved sütunu uğurla əlavə edildi.");
+            }
+        } catch (colErr) {
+            console.warn('markers14 is_admin_saved sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
         }
 
         await syncDatabaseSqlSafely(false);
@@ -3848,7 +3870,20 @@ app.post('/api/tasks-manager/work/toggle-status', requireAdminOrTeacher, async (
         }
 
         const newStatus = is_active ? 1 : 0;
-        await db.query('UPDATE student_works SET is_active = ? WHERE id = ?', [newStatus, id]);
+        try {
+            await db.query('UPDATE student_works SET is_active = ? WHERE id = ?', [newStatus, id]);
+        } catch (updateErr) {
+            if (updateErr.code === 'ER_BAD_FIELD_ERROR' || (updateErr.message && updateErr.message.includes('is_active'))) {
+                try {
+                    await db.query('ALTER TABLE student_works ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1');
+                    await db.query('UPDATE student_works SET is_active = ? WHERE id = ?', [newStatus, id]);
+                } catch (retryErr) {
+                    throw retryErr;
+                }
+            } else {
+                throw updateErr;
+            }
+        }
 
         globalExamConfigVersion = Date.now();
         return response.json({ 
