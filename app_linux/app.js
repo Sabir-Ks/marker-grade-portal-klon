@@ -1449,10 +1449,10 @@ app.get('/exam', async (request, response) => {
                     // Azərbaycan dili və ədəbiyyat üçün xüsusi bölgü: 4 az dili + 1 ədəbiyyat (cəmi 5 tapşırıq)
                     try {
                         const [azRows] = await db.query(
-                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 1 AND (sub_field = 'Azərbaycan dili' OR sub_field IS NULL)"
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 1 AND is_active = 1 AND (sub_field = 'Azərbaycan dili' OR sub_field IS NULL)"
                         );
                         const [litRows] = await db.query(
-                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 1 AND sub_field = 'Ədəbiyyat'"
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 1 AND is_active = 1 AND sub_field = 'Ədəbiyyat'"
                         );
                         const sampledAz = getRandomSample(azRows.map(r => r.file_name), 4);
                         const sampledLit = getRandomSample(litRows.map(r => r.file_name), 1);
@@ -1464,10 +1464,10 @@ app.get('/exam', async (request, response) => {
                     // İngilis dili üçün xüsusi bölgü: ilk 3 tapşırıq yeni ingilis (ingilis_yeni: 204, 205, 208), son 2 tapşırıq köhnə ingilis (195)
                     try {
                         const [oldRows] = await db.query(
-                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 1 AND exam = '195'"
+                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 1 AND is_active = 1 AND exam = '195'"
                         );
                         const [newRows] = await db.query(
-                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 1 AND exam != '195'"
+                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 1 AND is_active = 1 AND exam != '195'"
                         );
                         const sampledOld = getRandomSample(oldRows.map(r => r.file_name), 2);
                         const sampledNew = getRandomSample(newRows.map(r => r.file_name), 3);
@@ -1482,7 +1482,7 @@ app.get('/exam', async (request, response) => {
                     let workFiles = [];
                     try {
                         const [swRows] = await db.query(
-                            'SELECT file_name FROM student_works WHERE subj = ? AND stage = 1',
+                            'SELECT file_name FROM student_works WHERE subj = ? AND stage = 1 AND is_active = 1',
                             [user.SUBJ || 9]
                         );
                         if (swRows.length > 0) {
@@ -1554,10 +1554,10 @@ app.get('/exam', async (request, response) => {
                     // Azərbaycan dili və ədəbiyyat üçün xüsusi bölgü: 20 az dili + 5 ədəbiyyat (cəmi 25 tapşırıq)
                     try {
                         const [azRows] = await db.query(
-                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 2 AND (sub_field = 'Azərbaycan dili' OR sub_field IS NULL)"
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 2 AND is_active = 1 AND (sub_field = 'Azərbaycan dili' OR sub_field IS NULL)"
                         );
                         const [litRows] = await db.query(
-                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 2 AND sub_field = 'Ədəbiyyat'"
+                            "SELECT file_name FROM student_works WHERE subj = 1 AND stage = 2 AND is_active = 1 AND sub_field = 'Ədəbiyyat'"
                         );
                         const sampledAz = getRandomSample(azRows.map(r => r.file_name), 20);
                         const sampledLit = getRandomSample(litRows.map(r => r.file_name), 5);
@@ -1569,10 +1569,10 @@ app.get('/exam', async (request, response) => {
                     // İngilis dili üçün xüsusi bölgü: ilk 5 tapşırıq yeni ingilis (ingilis_yeni: 204, 205, 208), son 5 tapşırıq köhnə ingilis (195)
                     try {
                         const [oldRows] = await db.query(
-                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 2 AND exam = '195'"
+                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 2 AND is_active = 1 AND exam = '195'"
                         );
                         const [newRows] = await db.query(
-                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 2 AND exam != '195'"
+                            "SELECT file_name FROM student_works WHERE subj = 13 AND stage = 2 AND is_active = 1 AND exam != '195'"
                         );
                         const sampledOld = getRandomSample(oldRows.map(r => r.file_name), 5);
                         const sampledNew = getRandomSample(newRows.map(r => r.file_name), 5);
@@ -1587,7 +1587,7 @@ app.get('/exam', async (request, response) => {
                     let workFiles = [];
                     try {
                         const [swRows] = await db.query(
-                            'SELECT file_name FROM student_works WHERE subj = ? AND stage = 2',
+                            'SELECT file_name FROM student_works WHERE subj = ? AND stage = 2 AND is_active = 1',
                             [user.SUBJ || 9]
                         );
                         if (swRows.length > 0) {
@@ -3783,6 +3783,36 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
         }
     } catch (err) {
         console.error('/api/tasks-manager/work/save xətası:', err);
+        response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
+    }
+});
+
+// 4.5. Yoxlama işinin aktiv/deaktiv statusunu dəyişmək
+app.post('/api/tasks-manager/work/toggle-status', requireAdminOrTeacher, async (request, response) => {
+    try {
+        const { isSuperAdmin, allowedSubjs } = getTasksManagerPermissions(request);
+        const { id, is_active } = request.body;
+        if (!id) return response.status(400).json({ success: false, message: 'ID daxil edilməyib.' });
+
+        const [existing] = await db.query('SELECT * FROM student_works WHERE id = ?', [id]);
+        if (existing.length === 0) return response.status(404).json({ success: false, message: 'Yoxlama işi tapılmadı.' });
+
+        const work = existing[0];
+        if (!isSuperAdmin && (!allowedSubjs || !allowedSubjs.includes(Number(work.subj)))) {
+            return response.status(403).json({ success: false, message: 'Bu fənnin yoxlama işini dəyişmək səlahiyyətiniz yoxdur.' });
+        }
+
+        const newStatus = is_active ? 1 : 0;
+        await db.query('UPDATE student_works SET is_active = ? WHERE id = ?', [newStatus, id]);
+
+        globalExamConfigVersion = Date.now();
+        return response.json({ 
+            success: true, 
+            message: newStatus ? 'Yazı işi imtahan üçün AKTİV edildi.' : 'Yazı işi imtahan üçün DEAKTİV edildi (yeni imtahanlara düşməyəcək).',
+            is_active: newStatus
+        });
+    } catch (err) {
+        console.error('/api/tasks-manager/work/toggle-status xətası:', err);
         response.status(500).json({ success: false, message: 'Server xətası: ' + err.message });
     }
 });

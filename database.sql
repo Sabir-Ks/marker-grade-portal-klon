@@ -1554,6 +1554,7 @@ CREATE TABLE IF NOT EXISTS student_works (
     image_path VARCHAR(255),
     real_score DECIMAL(5,2) DEFAULT NULL,
     max_score INT NOT NULL DEFAULT 2,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
     etalon_note TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_subj_stage (subj, stage),

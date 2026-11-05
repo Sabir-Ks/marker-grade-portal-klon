@@ -108,6 +108,14 @@
                                 <option value="all">Bütün Tapşırıqlar</option>
                             </select>
                         </div>
+                        <div class="tm-filter-group">
+                            <label for="tmActiveFilterForWorks" class="tm-filter-label">İmtahan Statusu:</label>
+                            <select id="tmActiveFilterForWorks" class="tm-select" onchange="renderTmWorksTable()">
+                                <option value="all">Bütün İşlər</option>
+                                <option value="active">Yalnız Aktivlər (Düşənlər)</option>
+                                <option value="inactive">Yalnız Deaktivlər (Salınmayanlar)</option>
+                            </select>
+                        </div>
                     </div>
                     <button type="button" class="tm-btn tm-btn-success" onclick="openWorkFormModal()">
                         <span>➕</span> Yeni Yoxlama İşi Əlavə Et
@@ -118,6 +126,7 @@
                     <table class="tm-table">
                         <thead>
                             <tr>
+                                <th style="width: 125px; text-align: center;">🎯 İmtahana Salınsın?</th>
                                 <th style="width: 85px; text-align: center;">📄 Yazı İşi</th>
                                 <th style="width: 120px;">Fənn</th>
                                 <th style="width: 110px;">İmtahan / Sual</th>
@@ -1148,6 +1157,8 @@ function renderTmWorksTable() {
     const selectedSubj = document.getElementById('tmSubjFilter').value;
     const stageFilter = document.getElementById('tmStageFilter').value;
     const taskFilter = document.getElementById('tmTaskFilterForWorks').value;
+    const activeFilterEl = document.getElementById('tmActiveFilterForWorks');
+    const activeFilter = activeFilterEl ? activeFilterEl.value : 'all';
     const search = (document.getElementById('tmWorksSearch').value || '').toLowerCase().trim();
 
     let filtered = tmData.student_works || [];
@@ -1159,6 +1170,11 @@ function renderTmWorksTable() {
     }
     if (taskFilter !== 'all') {
         filtered = filtered.filter(w => `${w.subj}_${w.exam}_${w.task_number}` === taskFilter);
+    }
+    if (activeFilter === 'active') {
+        filtered = filtered.filter(w => (w.is_active === 1 || w.is_active === true || w.is_active === undefined || w.is_active === null));
+    } else if (activeFilter === 'inactive') {
+        filtered = filtered.filter(w => (w.is_active === 0 || w.is_active === false));
     }
     if (search) {
         filtered = filtered.filter(w =>
@@ -1188,8 +1204,19 @@ function renderTmWorksTable() {
             ? (w.etalon_note ? `<div style="max-height: 48px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #334155;" title="${encodeURIComponent(w.etalon_note).replace(/"/g, '&quot;')}">${escapeHtml(w.etalon_note)}</div>` : '<span style="color: #94a3b8; font-style: italic;">Rəy qeyd olunmayıb</span>')
             : `<span style="color: #94a3b8; font-style: italic;">— Tələb olunmur (2-ci hissə)</span>`;
 
+        const isActive = (w.is_active === 1 || w.is_active === true || w.is_active === undefined || w.is_active === null);
+        const checkBadge = isActive 
+            ? '<span style="font-size: 11px; font-weight: 700; color: #166534; background: #dcfce7; padding: 2px 7px; border-radius: 6px; border: 1px solid #86efac; display: block; margin-top: 3px;">Aktiv</span>'
+            : '<span style="font-size: 11px; font-weight: 700; color: #991b1b; background: #fee2e2; padding: 2px 7px; border-radius: 6px; border: 1px solid #fca5a5; display: block; margin-top: 3px;">Deaktiv</span>';
+
         return `
-            <tr>
+            <tr style="${isActive ? '' : 'background: #f8fafc; opacity: 0.75;'}">
+                <td style="text-align: center;">
+                    <label style="cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; gap: 2px;">
+                        <input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleWorkActiveStatus(${w.id}, this.checked, '${w.pupil_code}')" style="width: 18px; height: 18px; cursor: pointer; accent-color: #2563eb;">
+                        ${checkBadge}
+                    </label>
+                </td>
                 <td style="text-align: center;">
                     <button type="button" class="tm-doc-icon-btn" onclick="openTmLightbox('${imgUrl}', 'Yoxlama İşi: AID ${w.pupil_code} (${w.stage}-ci Hissə)')" title="Yazı işinə bax (Böyütmək üçün klikləyin)">
                         <span class="tm-doc-symbol">📄</span>
@@ -1544,6 +1571,32 @@ async function submitWorkForm(e) {
     } finally {
         btn.disabled = false;
         btn.textContent = '💾 Yadda Saxla';
+    }
+}
+
+async function toggleWorkActiveStatus(id, isChecked, aid) {
+    try {
+        const res = await fetch('/api/tasks-manager/work/toggle-status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, is_active: isChecked ? 1 : 0 })
+        });
+        const json = await res.json();
+        if (!json.success) {
+            alert('Xəta: ' + json.message);
+            await fetchTasksManagerData();
+            return;
+        }
+
+        // Cari lokal tmData-da həmin işin statusunu yeniləyirik
+        if (tmData && tmData.student_works) {
+            const found = tmData.student_works.find(w => w.id === id);
+            if (found) found.is_active = isChecked ? 1 : 0;
+        }
+        renderTmWorksTable();
+    } catch (e) {
+        alert('Serverlə əlaqə xətası: ' + e.message);
+        await fetchTasksManagerData();
     }
 }
 
