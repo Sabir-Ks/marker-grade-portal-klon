@@ -1621,7 +1621,7 @@ app.get('/exam', async (request, response) => {
                         workFiles = (await fs.readdir(folder2)).filter(f => f.toLowerCase().endsWith('.jpg'));
                     }
 
-                    const defaultSampleSize = Number(user.SUBJ) === 13 ? 10 : 25;
+                    const defaultSampleSize = Number(user.SUBJ) === 3 ? 15 : (Number(user.SUBJ) === 13 ? 10 : 25);
                     selectedFiles = getRandomSample(workFiles, defaultSampleSize);
                 }
 
