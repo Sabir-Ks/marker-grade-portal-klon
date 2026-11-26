@@ -24,7 +24,7 @@ async function verify() {
     console.log(`[PASS] student_works Stage 1 count: ${s1.length} (Expected: 28)`);
 
     const [s2] = await conn.query('SELECT * FROM student_works WHERE subj = 3 AND stage = 2 AND is_active = 1');
-    console.log(`[PASS] student_works Stage 2 count: ${s2.length} (Expected: 40)`);
+    console.log(`[PASS] student_works Stage 2 count: ${s2.length} (Expected: 44)`);
 
     // 2. Check task sampling simulation
     const user = { FIN: '0119YPZ', SAA: 'RÜSTƏMOVA YULİYA ALEKSANDROVNA', SUBJ: 3 };

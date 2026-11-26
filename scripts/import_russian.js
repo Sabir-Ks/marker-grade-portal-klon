@@ -227,7 +227,22 @@ async function importRussian() {
         }
     }
 
-    console.log(`Imported ${stage1Works.length} Stage 1 works and ${stage2Works.length} Stage 2 works (Total: ${allWorks.length}).`);
+    // 225-ci imtahanın işlərini 2-ci mərhələyə də əlavə edirik (bütün sualların 2-ci mərhələdə təmsil olunması üçün)
+    for (const w of stage1Works.filter(sw => sw.exam === '225')) {
+        const dst1 = path.join(rootDir, 'public', 'image_data', '2', '3', w.fileName);
+        const dst2 = path.join(appLinuxDir, 'public', 'image_data', '2', '3', w.fileName);
+        fs.copyFileSync(w.srcPath, dst1);
+        fs.copyFileSync(w.srcPath, dst2);
+        await conn.query(
+            `INSERT INTO student_works 
+             (task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, max_score, is_active, etalon_note)
+             VALUES (?, 3, ?, ?, 2, ?, ?, ?, ?, ?, 1, NULL)`,
+            [w.taskId, w.exam, w.taskNumber, w.pupilCode, w.fileName, `/public/image_data/2/3/${w.fileName}`, w.realScore, w.maxScore]
+        );
+        stage2Works.push({ ...w, stage: 2, etalonNote: null });
+    }
+
+    console.log(`Imported ${stage1Works.length} Stage 1 works and ${stage2Works.length} Stage 2 works (Total: ${stage1Works.length + stage2Works.length}).`);
 
     // 6. Update encoder.xlsx and app_linux/encoder.xlsx
     console.log('6. Updating encoder.xlsx and app_linux/encoder.xlsx with RUS sheet...');

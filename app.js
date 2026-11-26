@@ -1498,6 +1498,29 @@ app.get('/exam', async (request, response) => {
                     } catch (e) {
                         console.error('Subj 13 stage 1 task selection error:', e);
                     }
+                } else if (Number(user.SUBJ) === 3) {
+                    // Rus dili üçün: 1-ci mərhələdə 5 tapşırıq və 5-i də fərqli sualdan (təkrar sual olmadan)
+                    try {
+                        const [rusRows] = await db.query(
+                            "SELECT file_name, exam, task_number FROM student_works WHERE subj = 3 AND stage = 1 AND is_active = 1"
+                        );
+                        const taskGroups = {};
+                        for (const row of rusRows) {
+                            const key = `${row.exam}_${row.task_number}`;
+                            if (!taskGroups[key]) taskGroups[key] = [];
+                            taskGroups[key].push(row.file_name);
+                        }
+                        const distinctKeys = Object.keys(taskGroups);
+                        const sampledKeys = getRandomSample(distinctKeys, 5);
+                        const chosen = [];
+                        for (const key of sampledKeys) {
+                            const pick = getRandomSample(taskGroups[key], 1)[0];
+                            if (pick) chosen.push(pick);
+                        }
+                        selectedFiles = getRandomSample(chosen, chosen.length);
+                    } catch (e) {
+                        console.error('Subj 3 stage 1 task selection error:', e);
+                    }
                 }
 
                 if (selectedFiles.length === 0) {
@@ -1602,6 +1625,44 @@ app.get('/exam', async (request, response) => {
                         selectedFiles = [...sampledNew, ...sampledOld];
                     } catch (e) {
                         console.error('Subj 13 stage 2 task selection error:', e);
+                    }
+                } else if (Number(user.SUBJ) === 3) {
+                    // Rus dili üçün: 2-ci mərhələdə 15 tapşırıq. Mövcud olan hər fərqli sualdan ən azı 1 dənə, qalanı isə təsadüfi
+                    try {
+                        const [rusRows] = await db.query(
+                            "SELECT file_name, exam, task_number FROM student_works WHERE subj = 3 AND stage = 2 AND is_active = 1"
+                        );
+                        const taskGroups = {};
+                        for (const row of rusRows) {
+                            const key = `${row.exam}_${row.task_number}`;
+                            if (!taskGroups[key]) taskGroups[key] = [];
+                            taskGroups[key].push(row.file_name);
+                        }
+                        const distinctKeys = Object.keys(taskGroups);
+                        const chosen = [];
+                        const usedFiles = new Set();
+
+                        // Hər fərqli sualdan ən azı 1 təsadüfi iş seçirik
+                        for (const key of distinctKeys) {
+                            const pick = getRandomSample(taskGroups[key], 1)[0];
+                            if (pick) {
+                                chosen.push(pick);
+                                usedFiles.add(pick);
+                            }
+                        }
+
+                        // 15-ə tamamlamaq üçün qalan işlərdən təsadüfi seçirik
+                        const remainingPool = rusRows.map(r => r.file_name).filter(f => !usedFiles.has(f));
+                        const needed = 15 - chosen.length;
+                        if (needed > 0) {
+                            const extra = getRandomSample(remainingPool.length >= needed ? remainingPool : rusRows.map(r => r.file_name), needed);
+                            chosen.push(...extra);
+                        }
+
+                        // Sıranı qarışdırırıq
+                        selectedFiles = getRandomSample(chosen, chosen.length);
+                    } catch (e) {
+                        console.error('Subj 3 stage 2 task selection error:', e);
                     }
                 }
 
