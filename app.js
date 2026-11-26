@@ -878,6 +878,21 @@ function getMatchingFile(folder, qIndex, question) {
     return files[qIndex - 1] || files[0] || null;
 }
 
+// Fayl adından verilən etalon bal hissəsini (məs. 11111162_90_3.jpg -> 11111162_90.jpg) gizlədən funksiya
+function maskScoreFromFilename(fileName) {
+    if (!fileName) return '';
+    const clean = String(fileName).trim();
+    const m1 = clean.match(/^([A-Za-z0-9]+_\d+)_([0-5][A-Za-z]?)(\.[a-zA-Z0-9]+)?$/);
+    if (m1) {
+        return m1[1] + (m1[3] || '');
+    }
+    const m2 = clean.match(/^(.*\.jpg)_([0-5][A-Za-z]?)(\.[a-zA-Z0-9]+)?$/i);
+    if (m2) {
+        return m2[1];
+    }
+    return clean;
+}
+
 // Fayl adından tapşırıq strukturunu yaratmaq
 function buildTaskFromFilename(file, urlPrefix, user) {
     const basename = path.parse(file).name;
@@ -952,6 +967,7 @@ function buildTaskFromFilename(file, urlPrefix, user) {
     return {
         path: finalPath,
         file: file,
+        displayFile: maskScoreFromFilename(file),
         oldname: oldname,
         exam: exam,
         question: question,
