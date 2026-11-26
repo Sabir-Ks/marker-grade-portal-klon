@@ -1499,25 +1499,37 @@ app.get('/exam', async (request, response) => {
                         console.error('Subj 13 stage 1 task selection error:', e);
                     }
                 } else if (Number(user.SUBJ) === 3) {
-                    // Rus dili üçün: 1-ci mərhələdə 5 tapşırıq və 5-i də fərqli sualdan (təkrar sual olmadan)
+                    // Rus dili üçün: 1-ci mərhələdə 3 dil + 2 ədəbiyyat (cəmi 5 tapşırıq və hamısı fərqli sualdan)
                     try {
-                        const [rusRows] = await db.query(
-                            "SELECT file_name, exam, task_number FROM student_works WHERE subj = 3 AND stage = 1 AND is_active = 1"
+                        const [dilRows] = await db.query(
+                            "SELECT file_name, exam, task_number FROM student_works WHERE subj = 3 AND stage = 1 AND is_active = 1 AND exam IN ('202', '203')"
                         );
-                        const taskGroups = {};
-                        for (const row of rusRows) {
+                        const [litRows] = await db.query(
+                            "SELECT file_name, exam, task_number FROM student_works WHERE subj = 3 AND stage = 1 AND is_active = 1 AND exam IN ('214', '225')"
+                        );
+
+                        // 1. Dil: 3 fərqli sualdan təsadüfi 3 iş
+                        const dilGroups = {};
+                        for (const row of dilRows) {
                             const key = `${row.exam}_${row.task_number}`;
-                            if (!taskGroups[key]) taskGroups[key] = [];
-                            taskGroups[key].push(row.file_name);
+                            if (!dilGroups[key]) dilGroups[key] = [];
+                            dilGroups[key].push(row.file_name);
                         }
-                        const distinctKeys = Object.keys(taskGroups);
-                        const sampledKeys = getRandomSample(distinctKeys, 5);
-                        const chosen = [];
-                        for (const key of sampledKeys) {
-                            const pick = getRandomSample(taskGroups[key], 1)[0];
-                            if (pick) chosen.push(pick);
+                        const sampledDilKeys = getRandomSample(Object.keys(dilGroups), 3);
+                        const sampledDil = sampledDilKeys.map(key => getRandomSample(dilGroups[key], 1)[0]);
+
+                        // 2. Ədəbiyyat: 2 fərqli sualdan təsadüfi 2 iş (214 və 225)
+                        const litGroups = {};
+                        for (const row of litRows) {
+                            const key = `${row.exam}_${row.task_number}`;
+                            if (!litGroups[key]) litGroups[key] = [];
+                            litGroups[key].push(row.file_name);
                         }
-                        selectedFiles = getRandomSample(chosen, chosen.length);
+                        const sampledLitKeys = getRandomSample(Object.keys(litGroups), 2);
+                        const sampledLit = sampledLitKeys.map(key => getRandomSample(litGroups[key], 1)[0]);
+
+                        // 3. Cəmi 5 tapşırıq (3 dil + 2 ədəbiyyat) və sıranı təsadüfi qarışdırırıq
+                        selectedFiles = getRandomSample([...sampledDil, ...sampledLit], 5);
                     } catch (e) {
                         console.error('Subj 3 stage 1 task selection error:', e);
                     }
