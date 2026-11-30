@@ -116,8 +116,10 @@ const db = mysql.createPool({
     password: 'Windows8Home',
     database: 'marker_trial',
     waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0
+    connectionLimit: 50,
+    queueLimit: 0,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10000
 });
 
 // Verilənlər bazası cədvəllərinin avtomatik yoxlanması və yaradılması
@@ -282,6 +284,30 @@ async function initDatabase() {
             console.warn('markers14 is_admin_saved sütunu əlavə edilərkən xəbərdarlıq:', colErr.message);
         }
 
+        // Performansı artırmaq və admin donmalarının qarşısını almaq üçün mühüm indekslər
+        try {
+            const indexesToCheck = [
+                { table: 'exam_evaluations', name: 'idx_eval_session', sql: 'ALTER TABLE exam_evaluations ADD INDEX idx_eval_session (session_id)' },
+                { table: 'exam_evaluations', name: 'idx_eval_file_stage', sql: 'ALTER TABLE exam_evaluations ADD INDEX idx_eval_file_stage (file_name(100), stage)' },
+                { table: 'markers14', name: 'idx_markers_subj', sql: 'ALTER TABLE markers14 ADD INDEX idx_markers_subj (SUBJ)' },
+                { table: 'exam_sessions', name: 'idx_session_status', sql: 'ALTER TABLE exam_sessions ADD INDEX idx_session_status (status)' },
+                { table: 'exam_sessions', name: 'idx_session_marker', sql: 'ALTER TABLE exam_sessions ADD INDEX idx_session_marker (marker_fin)' },
+                { table: 'student_works', name: 'idx_sw_file_stage', sql: 'ALTER TABLE student_works ADD INDEX idx_sw_file_stage (file_name(100), stage)' }
+            ];
+            for (const item of indexesToCheck) {
+                try {
+                    const [idxRows] = await db.query(`SHOW INDEX FROM ${item.table} WHERE Key_name = ?`, [item.name]);
+                    if (idxRows.length === 0) {
+                        await db.query(item.sql);
+                    }
+                } catch (e) {
+                    // İndeks mövcuddursa və ya xəta verərsə davam edirik
+                }
+            }
+        } catch (idxErr) {
+            console.warn('İndekslər yoxlanılarkən xəbərdarlıq:', idxErr.message);
+        }
+
         await syncDatabaseSqlSafely(false);
 
         console.log('MySQL cədvəlləri hazırdır.');
@@ -396,6 +422,9 @@ async function syncDatabaseSqlSafely(forceSyncWorks = false) {
 // Qlobal konfiqurasiya versiyası (Maksimum bal və ya şəkillər dəyişdikdə açıq imtahanların avtomatik refresh edilməsi üçün)
 let globalExamConfigVersion = Date.now();
 
+// Qlobal keş: resolveTaskImages disk yoxlamalarını keşləyərək Node.js event loop-un donmasının qarşısını alır
+const taskImagesResolveCache = new Map();
+
 // In-memory exam_tasks map
 let examTasksMap = {};
 async function refreshExamTasksMap() {
@@ -406,6 +435,7 @@ async function refreshExamTasksMap() {
             map[`${r.subj}_${r.exam}_${r.task_number}`] = r;
         }
         examTasksMap = map;
+        taskImagesResolveCache.clear();
         globalExamConfigVersion = Date.now();
     } catch (e) {
         examTasksMap = {};
@@ -445,6 +475,7 @@ async function refreshStudentWorksMap() {
             map[lowerBname] = r;
         }
         studentWorksMap = map;
+        taskImagesResolveCache.clear();
         globalExamConfigVersion = Date.now();
     } catch (e) {
         studentWorksMap = {};
@@ -993,6 +1024,11 @@ function resolveTaskImages(fileName, stage, subj = 9) {
         return { actualImagePath: '', fileExistsOnDisk: false, meyarImage: '', questionImage: '', exam: '214', question: '58', oldname: '' };
     }
 
+    const cacheKey = `${cleanFile}_${stage || ''}_${subj || 9}`;
+    if (taskImagesResolveCache.has(cacheKey)) {
+        return taskImagesResolveCache.get(cacheKey);
+    }
+
     const basename = path.parse(cleanFile).name;
     const parts = basename.split('_');
 
@@ -1091,7 +1127,7 @@ function resolveTaskImages(fileName, stage, subj = 9) {
         questionImage = qFile ? `/public/image_question/${subjStr}/${exam}/${encodeURIComponent(qFile)}` : '/public/image_question/sual_Страница_1.jpg';
     }
 
-    return {
+    const resolvedResult = {
         actualImagePath,
         fileExistsOnDisk,
         meyarImage,
@@ -1100,6 +1136,8 @@ function resolveTaskImages(fileName, stage, subj = 9) {
         question,
         oldname
     };
+    taskImagesResolveCache.set(cacheKey, resolvedResult);
+    return resolvedResult;
 }
 
 // Tapşırığı hər zaman bazadakı və keşdəki ən son konfiqurasiya ilə (yeni max_bal, yeni meyar şəkli, sual şəkli və yazı işi şəkli) zənginləşdirən funksiya
@@ -2146,17 +2184,29 @@ app.get('/admin', requireAdmin, async (request, response) => {
             allowedFinSet.add(t.FIN);
         });
 
-        // Bütün tamamlanmış imtahan sessiyaları (seçilmiş müəllimlərə görə süzülür)
-        const [allSessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
-        const sessions = allSessions.filter(s => allowedFinSet.has(s.marker_fin));
+        // Bütün tamamlanmış imtahan sessiyaları (seçilmiş müəllimlərə görə SQL səviyyəsində süzülür)
+        let sessions = [];
+        let allEvaluations = [];
+        let drafts = [];
+        const allowedFins = Array.from(allowedFinSet);
 
-        // Bütün qiymətləndirmələr (seçilmiş müəllimlərə görə süzülür)
-        const [allEvaluationsRaw] = await db.query('SELECT * FROM exam_evaluations ORDER BY session_id DESC, task_order ASC');
-        const allEvaluations = allEvaluationsRaw.filter(e => allowedFinSet.has(e.marker_fin));
-
-        // Bütün aktiv qaralamalar (seçilmiş müəllimlərə görə süzülür)
-        const [allDraftsRaw] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts');
-        const drafts = allDraftsRaw.filter(d => allowedFinSet.has(d.marker_fin));
+        if (allowedFins.length > 0) {
+            if (isSuperAdmin && selectedSubj === 'all') {
+                const [allSessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
+                sessions = allSessions;
+                const [allEvaluationsRaw] = await db.query('SELECT * FROM exam_evaluations ORDER BY session_id DESC, task_order ASC');
+                allEvaluations = allEvaluationsRaw;
+                const [allDraftsRaw] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts');
+                drafts = allDraftsRaw;
+            } else {
+                const [allSessions] = await db.query('SELECT * FROM exam_sessions WHERE status = "completed" AND marker_fin IN (?) ORDER BY id DESC', [allowedFins]);
+                sessions = allSessions;
+                const [allEvaluationsRaw] = await db.query('SELECT * FROM exam_evaluations WHERE marker_fin IN (?) ORDER BY session_id DESC, task_order ASC', [allowedFins]);
+                allEvaluations = allEvaluationsRaw;
+                const [allDraftsRaw] = await db.query('SELECT marker_fin, stage, part, updated_at FROM exam_drafts WHERE marker_fin IN (?)', [allowedFins]);
+                drafts = allDraftsRaw;
+            }
+        }
         const draftMap = {};
         for (const d of drafts) {
             if (!draftMap[d.marker_fin]) draftMap[d.marker_fin] = {};

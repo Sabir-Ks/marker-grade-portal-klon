@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS `markers14` (
   `SUBJ` int DEFAULT NULL,
   `STATE` int DEFAULT 1,
   `is_admin_saved` tinyint(1) DEFAULT 0,
-  PRIMARY KEY (`FIN`)
+  PRIMARY KEY (`FIN`),
+  KEY `idx_markers_subj` (`SUBJ`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO `markers14` (`FIN`, `SAA`, `SUBJ`, `STATE`) VALUES
@@ -1559,7 +1560,8 @@ CREATE TABLE IF NOT EXISTS student_works (
     etalon_note TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_subj_stage (subj, stage),
-    INDEX idx_exam_task (exam, task_number)
+    INDEX idx_exam_task (exam, task_number),
+    INDEX idx_sw_file_stage (file_name(100), stage)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO student_works (id, task_id, subj, exam, task_number, stage, pupil_code, file_name, image_path, real_score, etalon_note) VALUES
@@ -2274,7 +2276,9 @@ CREATE TABLE IF NOT EXISTS exam_sessions (
     assigned_tasks JSON NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'completed',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_marker (marker_fin, stage, part)
+    INDEX idx_marker (marker_fin, stage, part),
+    INDEX idx_session_status (status),
+    INDEX idx_session_marker (marker_fin)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================
@@ -2301,7 +2305,9 @@ CREATE TABLE IF NOT EXISTS exam_evaluations (
     admin_rating VARCHAR(20) DEFAULT NULL,
     admin_note TEXT DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_eval_marker (marker_fin, stage, part)
+    INDEX idx_eval_marker (marker_fin, stage, part),
+    INDEX idx_eval_session (session_id),
+    INDEX idx_eval_file_stage (file_name(100), stage)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ==========================================
