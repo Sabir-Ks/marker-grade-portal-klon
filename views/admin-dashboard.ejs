@@ -1030,8 +1030,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(15, 23, 42, 0.7);
-            backdrop-filter: blur(4px);
+            background: rgba(15, 23, 42, 0.75);
             display: none;
             align-items: center;
             justify-content: center;
@@ -2444,7 +2443,7 @@
                 <!-- Şəkil Görüntüləmə Sahəsi -->
                 <div class="admin-image-stage-wrap" id="adminImageStageWrap">
                     <div class="admin-image-stage" id="adminImageStage">
-                        <img id="adminViewerImage" src="" alt="Yüklənir..." class="admin-full-img" />
+                        <img id="adminViewerImage" src="" alt="Yüklənir..." class="admin-full-img" decoding="async" />
                     </div>
                 </div>
 
@@ -2806,13 +2805,29 @@
         let currentTeacherData = null;
         let currentActiveStageTab = 's1p2'; // Default olaraq dəyişikliklərin göründüyü hissəyə fokuslanır
 
-        // Müəllimin detallı nəticələrini serverdən çəkmək
+        // Müəllimin detallı nəticələrini serverdən çəkmək (Anlıq açılış və yüklənmə indikatoru ilə)
         async function viewTeacherDetails(fin) {
             try {
+                document.getElementById('modalTeacherTitle').textContent = `Müəllim detalları yüklənir... (FİN: ${fin})`;
+                document.getElementById('teacherBanner').innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 10px; color: #475569; padding: 8px;">
+                        <span style="display: inline-block; width: 20px; height: 20px; border: 2.5px solid #cbd5e1; border-top-color: #2563eb; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>
+                        <span>Müəllimin qiymətləndirmə nəticələri serverdən oxunur, zəhmət olmasa gözləyin...</span>
+                    </div>
+                `;
+                document.getElementById('modalContentArea').innerHTML = `
+                    <div style="text-align: center; padding: 60px 20px; color: #64748b;">
+                        <div style="display: inline-block; width: 32px; height: 32px; border: 3px solid #e2e8f0; border-top-color: #2563eb; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+                        <div style="margin-top: 12px; font-weight: 600;">Tapşırıqlar və rəylər hazırlanır...</div>
+                    </div>
+                `;
+                document.getElementById('detailsModalOverlay').style.display = 'flex';
+
                 const res = await fetch(`/admin/teacher/${fin}`);
                 const data = await res.json();
                 if (!data.success) {
                     alert('Məlumat tapılmadı: ' + data.message);
+                    closeDetailsModal();
                     return;
                 }
 

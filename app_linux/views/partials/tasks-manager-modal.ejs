@@ -143,6 +143,13 @@
                             </tr>
                         </tbody>
                     </table>
+                    <div id="tmWorksPagination" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 13px; color: #475569;">
+                        <span id="tmWorksPageInfo">Səhifə 1</span>
+                        <div style="display: flex; gap: 8px;">
+                            <button type="button" class="tm-btn-action" id="tmWorksPrevBtn" onclick="changeTmWorksPage(-1)" style="padding: 5px 12px;">◀ Əvvəlki</button>
+                            <button type="button" class="tm-btn-action" id="tmWorksNextBtn" onclick="changeTmWorksPage(1)" style="padding: 5px 12px;">Növbəti ▶</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -386,8 +393,7 @@
 .tm-modal-backdrop {
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(15, 23, 42, 0.7);
-    backdrop-filter: blur(4px);
+    background: rgba(15, 23, 42, 0.78);
 }
 .tm-modal-dialog {
     position: relative;
@@ -901,8 +907,7 @@
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
     z-index: 100005;
-    background: rgba(15, 23, 42, 0.85);
-    backdrop-filter: blur(5px);
+    background: rgba(15, 23, 42, 0.88);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1149,8 +1154,17 @@ function renderTmTasksTable() {
     }).join('');
 }
 
-// 6. Yoxlama İşləri Cədvəli
-function renderTmWorksTable() {
+let tmWorksPage = 1;
+const tmWorksPageSize = 50;
+
+function changeTmWorksPage(delta) {
+    tmWorksPage += delta;
+    renderTmWorksTable(false);
+}
+
+// 6. Yoxlama İşləri Cədvəli (Optimizasiya edilmiş səhifələmə ilə)
+function renderTmWorksTable(resetPage = true) {
+    if (resetPage) tmWorksPage = 1;
     const tbody = document.getElementById('tmWorksTableBody');
     if (!tbody) return;
 
@@ -1186,12 +1200,29 @@ function renderTmWorksTable() {
 
     document.getElementById('tmWorksBadge').textContent = filtered.length;
 
+    const totalPages = Math.ceil(filtered.length / tmWorksPageSize) || 1;
+    if (tmWorksPage > totalPages) tmWorksPage = totalPages;
+    if (tmWorksPage < 1) tmWorksPage = 1;
+
+    const pageInfo = document.getElementById('tmWorksPageInfo');
+    const prevBtn = document.getElementById('tmWorksPrevBtn');
+    const nextBtn = document.getElementById('tmWorksNextBtn');
+    if (pageInfo) {
+        const startIdx = filtered.length ? (tmWorksPage - 1) * tmWorksPageSize + 1 : 0;
+        const endIdx = Math.min(tmWorksPage * tmWorksPageSize, filtered.length);
+        pageInfo.innerHTML = `Göstərilir: <strong>${startIdx}-${endIdx}</strong> / ${filtered.length} (Səhifə <strong>${tmWorksPage}</strong> / ${totalPages})`;
+    }
+    if (prevBtn) prevBtn.disabled = (tmWorksPage <= 1);
+    if (nextBtn) nextBtn.disabled = (tmWorksPage >= totalPages);
+
     if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" class="tm-empty-state">Yoxlama işi tapılmadı. "Yeni Yoxlama İşi Əlavə Et" düyməsi ilə əlavə edə bilərsiniz.</td></tr>`;
         return;
     }
 
-    tbody.innerHTML = filtered.map(w => {
+    const pagedWorks = filtered.slice((tmWorksPage - 1) * tmWorksPageSize, tmWorksPage * tmWorksPageSize);
+
+    tbody.innerHTML = pagedWorks.map(w => {
         const rawUrl = w.image_path || `/public/image_data/${w.stage}/${w.subj}/${encodeURIComponent(w.file_name)}`;
         const imgUrl = encodeURI(rawUrl);
         const stageBadge = (w.stage === 1)

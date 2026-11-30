@@ -3697,9 +3697,13 @@ app.get('/api/tasks-manager/data', requireAdminOrTeacher, async (request, respon
         if (isSuperAdmin) {
             subjects = ALL_SUBJECTS;
             const [tRows] = await db.query(`
-                SELECT t.*, 
-                (SELECT COUNT(*) FROM student_works w WHERE w.task_id = t.id OR (w.subj = t.subj AND w.exam = t.exam AND w.task_number = t.task_number)) as works_count 
-                FROM exam_tasks t 
+                SELECT t.*, COALESCE(w.cnt, 0) as works_count
+                FROM exam_tasks t
+                LEFT JOIN (
+                    SELECT subj, exam, task_number, COUNT(*) as cnt
+                    FROM student_works
+                    GROUP BY subj, exam, task_number
+                ) w ON (t.subj = w.subj AND t.exam = w.exam AND t.task_number = w.task_number)
                 ORDER BY t.subj ASC, t.exam ASC, t.task_number ASC
             `);
             tasks = tRows;
@@ -3709,12 +3713,17 @@ app.get('/api/tasks-manager/data', requireAdminOrTeacher, async (request, respon
         } else if (allowedSubjs && allowedSubjs.length > 0) {
             subjects = ALL_SUBJECTS.filter(s => allowedSubjs.includes(Number(s.id)));
             const [tRows] = await db.query(`
-                SELECT t.*, 
-                (SELECT COUNT(*) FROM student_works w WHERE w.task_id = t.id OR (w.subj = t.subj AND w.exam = t.exam AND w.task_number = t.task_number)) as works_count 
-                FROM exam_tasks t 
+                SELECT t.*, COALESCE(w.cnt, 0) as works_count
+                FROM exam_tasks t
+                LEFT JOIN (
+                    SELECT subj, exam, task_number, COUNT(*) as cnt
+                    FROM student_works
+                    WHERE subj IN (?)
+                    GROUP BY subj, exam, task_number
+                ) w ON (t.subj = w.subj AND t.exam = w.exam AND t.task_number = w.task_number)
                 WHERE t.subj IN (?)
                 ORDER BY t.subj ASC, t.exam ASC, t.task_number ASC
-            `, [allowedSubjs]);
+            `, [allowedSubjs, allowedSubjs]);
             tasks = tRows;
 
             const [wRows] = await db.query(
