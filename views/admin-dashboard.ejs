@@ -1023,6 +1023,102 @@
             border-color: #1e3a8a;
         }
 
+        /* Səhifələmə (Pagination) Paneli */
+        .pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 14px 20px;
+            background: #f8fafc;
+            border-top: 1px solid var(--slate-200);
+            font-size: 13px;
+            color: #475569;
+        }
+
+        .pagination-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .pagination-size-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            color: #64748b;
+        }
+
+        .pagination-size-select {
+            padding: 4px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .pagination-size-select:focus {
+            border-color: #2563eb;
+        }
+
+        .pagination-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .btn-page {
+            min-width: 34px;
+            height: 34px;
+            padding: 0 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+            user-select: none;
+        }
+
+        .btn-page:hover:not(:disabled) {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1d4ed8;
+        }
+
+        .btn-page:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            background: #f1f5f9;
+        }
+
+        .btn-page.active {
+            background: #1e3a8a;
+            border-color: #1e3a8a;
+            color: #ffffff;
+        }
+
+        .pagination-ellipsis {
+            padding: 0 4px;
+            color: #94a3b8;
+            font-weight: 700;
+            user-select: none;
+        }
+
         /* Details Modal (Müəllimin Rəy və Balları) */
         .modal-overlay {
             position: fixed;
@@ -1848,7 +1944,7 @@
                     <button type="button" class="btn-add-marker" onclick="openAddMarkerModal()" title="Yeni müəllim / marker əlavə et">
                         <span>➕</span> Yeni Marker Əlavə Et
                     </button>
-                    <input type="text" id="teacherSearch" class="search-input" placeholder="FİN və ya Ad Soyad ilə axtar..." onkeyup="filterTeachers()">
+                    <input type="text" id="teacherSearch" class="search-input" placeholder="FİN və ya Ad Soyad ilə axtar..." oninput="filterTeachers()">
                 </div>
             </div>
 
@@ -1866,89 +1962,27 @@
                             <th style="text-align: right;">Əməliyyatlar</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <% teachers.forEach(t => { %>
-                            <tr id="row-<%= t.FIN %>">
-                                <td>
-                                    <span class="fin-badge <%= (t.hasAdminRating || t.is_admin_saved) ? 'fin-rated-green' : '' %>" id="fin-badge-<%= t.FIN %>" title="<%= (t.hasAdminRating || t.is_admin_saved) ? 'Qiymətləndirmə yadda saxlanılıb' : '' %>">
-                                        <%= t.FIN %>
-                                    </span>
-                                </td>
-                                <td><strong><%= t.SAA %></strong></td>
-                                <td><%= t.SUBJ_NAME %></td>
-
-                                <!-- S1P1 -->
-                                <td>
-                                    <% if (t.s1p1) { %>
-                                        <span class="badge badge-success">✓ Tamamlandı</span>
-                                    <% } else if (t.draft_s1p1) { %>
-                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>
-                                    <% } else { %>
-                                        <span class="badge badge-pending">Gözləyir</span>
-                                    <% } %>
-                                </td>
-
-                                <!-- S1P2 (Dəyişiklik varsa fərqli rəngdə!) -->
-                                <td>
-                                    <% if (t.s1p2) { %>
-                                        <% if (t.hasChangesInPart2) { %>
-                                            <span class="badge badge-changed" title="Müəllim 1-ci hissədəki rəy və ya balında düzəliş edib">
-                                                ✏️ Dəyişiklik edilib (<%= t.changedCount %> sual)
-                                            </span>
-                                        <% } else { %>
-                                            <span class="badge badge-success">✓ Dəyişdirilməyib</span>
-                                        <% } %>
-                                    <% } else if (t.draft_s1p2) { %>
-                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>
-                                    <% } else { %>
-                                        <span class="badge badge-pending">Gözləyir</span>
-                                    <% } %>
-                                </td>
-
-                                <!-- S2P1 -->
-                                <td>
-                                    <% if (t.s2p1) { %>
-                                        <span class="badge badge-success">✓ Tamamlandı</span>
-                                    <% } else if (t.draft_s2p1) { %>
-                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>
-                                    <% } else { %>
-                                        <span class="badge badge-pending">Gözləyir</span>
-                                    <% } %>
-                                </td>
-
-                                <!-- S2P2 -->
-                                <td>
-                                    <% if (t.s2p2) { %>
-                                        <span class="badge badge-success">✓ Tamamlandı</span>
-                                    <% } else if (t.draft_s2p2) { %>
-                                        <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>
-                                    <% } else { %>
-                                        <span class="badge badge-pending">Gözləyir</span>
-                                    <% } %>
-                                </td>
-
-                                <!-- Actions -->
-                                <td style="text-align: right; white-space: nowrap;">
-                                    <% if (t.s1p1 || t.s1p2 || t.s2p1 || t.s2p2 || t.hasDraft) { %>
-                                        <% if (t.s1p1 || t.s1p2 || t.s2p1 || t.s2p2) { %>
-                                            <button type="button" class="btn-action-view" onclick="viewTeacherDetails('<%= t.FIN %>')">
-                                                👁️ Ətraflı Bax
-                                            </button>
-                                        <% } %>
-                                        <button type="button" class="btn-action-reset" onclick="confirmResetTeacher('<%= t.FIN %>', '<%= t.SAA %>')">
-                                            Sıfırla
-                                        </button>
-                                    <% } else { %>
-                                        <span style="font-size: 12px; color: #94a3b8; margin-right: 6px;">Hələ başlamayıb</span>
-                                    <% } %>
-                                    <button type="button" class="btn-action-delete" onclick="confirmDeleteMarker('<%= t.FIN %>', '<%= t.SAA %>')" title="Markeri sistemdən sil">
-                                        🗑️ Sil
-                                    </button>
-                                </td>
-                            </tr>
-                        <% }); %>
+                    <tbody id="teachersTableBody">
+                        <tr>
+                            <td colspan="8" style="text-align: center; padding: 30px; color: #64748b;">Yüklənir...</td>
+                        </tr>
                     </tbody>
                 </table>
+            </div>
+            <div class="pagination-bar" id="teachersPaginationBar">
+                <div class="pagination-left">
+                    <span id="teachersPageInfo">Göstərilir: 0 / 0</span>
+                    <label class="pagination-size-wrap">
+                        Səhifədə:
+                        <select id="teachersPageSizeSelect" class="pagination-size-select" onchange="changeTeachersPageSize(this.value)">
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="pagination-controls" id="teachersPaginationControls"></div>
             </div>
         </div>
 
@@ -1961,7 +1995,7 @@
                 </div>
 
                 <div>
-                    <input type="text" id="answersSearch" class="search-input" placeholder="Müəllim S.A.A. və ya FİN ilə axtar..." onkeyup="filterAnswers()">
+                    <input type="text" id="answersSearch" class="search-input" placeholder="Müəllim S.A.A. və ya FİN ilə axtar..." oninput="filterAnswers()">
                 </div>
             </div>
 
@@ -2228,6 +2262,22 @@
                     </table>
                 <% } %>
             </div>
+            <% if (answersSessions.length > 0) { %>
+                <div class="pagination-bar" id="answersPaginationBar">
+                    <div class="pagination-left">
+                        <span id="answersPageInfo">Göstərilir: 0 / 0</span>
+                        <label class="pagination-size-wrap">
+                            Səhifədə:
+                            <select id="answersPageSizeSelect" class="pagination-size-select" onchange="changeAnswersPageSize(this.value)">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="pagination-controls" id="answersPaginationControls"></div>
+                </div>
+            <% } %>
         </div>
 
         <!-- TAB 3: Yazı İşlərinin Paylanma və Yoxlanma Statistikası -->
@@ -2239,7 +2289,7 @@
                 </div>
 
                 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                    <input type="text" id="distSearchInput" class="search-input" placeholder="AID, Sual, İmtahan və ya Marker adı..." onkeyup="filterDistributionTable()" style="min-width: 250px;">
+                    <input type="text" id="distSearchInput" class="search-input" placeholder="AID, Sual, İmtahan və ya Marker adı..." oninput="filterDistributionTable()" style="min-width: 250px;">
                     <select id="distStageFilter" class="admin-subj-select" style="padding: 7px 12px; font-size: 13px;" onchange="filterDistributionTable()">
                         <option value="all">Bütün Hissələr</option>
                         <option value="1">1-ci Mərhələ (5 sual)</option>
@@ -2275,76 +2325,31 @@
                                 <th>Tamamlamış Markerlər (FİN və S.A.A.)</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <% worksDistribution.forEach((w, wIdx) => { 
-                                const count = w.completed_teachers_count || 0;
-                                const isUnworked = (count === 0);
-                                const rawUrl = w.image_path || ('/public/image_data/' + w.stage + '/' + w.subj + '/' + encodeURIComponent(w.file_name));
-                            %>
-                                <tr class="dist-row" 
-                                    data-stage="<%= w.stage %>" 
-                                    data-count="<%= count %>"
-                                    data-search="<%= (w.pupil_code + ' ' + w.file_name + ' ' + (w.sub_field || '') + ' ' + w.exam + ' ' + w.task_number + ' ' + (w.completed_teachers_names || '')).toLowerCase() %>">
-                                    <td style="text-align: center; color: #64748b; font-weight: 600;"><%= wIdx + 1 %></td>
-                                    <td style="text-align: center;">
-                                        <button type="button" class="btn-action-view" style="padding: 4px 8px; font-size: 11.5px; background: #3b82f6;" 
-                                                onclick="openDistLightbox('<%= encodeURI(rawUrl) %>', 'AID: <%= w.pupil_code %> | <%= w.subj_name %> (İmtahan <%= w.exam %>, Sual <%= w.task_number %>)')"
-                                                title="Şagirdin cavab vərəqinə bax">
-                                            🔍 Bax
-                                        </button>
-                                    </td>
-                                    <td>
-                                        <strong><%= w.subj_name %></strong>
-                                        <% if (w.sub_field) { %>
-                                            <div style="font-size: 11px; color: #0284c7; font-weight: 600;"><%= w.sub_field %></div>
-                                        <% } %>
-                                    </td>
-                                    <td>
-                                        <span style="font-weight: 700; color: #1e3a8a;">İmt: <%= w.exam %></span>
-                                        <div style="font-size: 11.5px; color: #475569;">Sual №: <%= w.task_number %></div>
-                                    </td>
-                                    <td>
-                                        <% if (w.stage === 1) { %>
-                                            <span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 700;">1-ci Mərhələ</span>
-                                        <% } else { %>
-                                            <span class="badge" style="background: #ccfbf1; color: #0f766e; font-weight: 700;">2-ci Mərhələ</span>
-                                        <% } %>
-                                    </td>
-                                    <td>
-                                        <strong style="color: #0f172a;"><%= w.pupil_code || '-' %></strong>
-                                        <div style="font-size: 10.5px; color: #94a3b8; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<%= w.file_name %>"><%= w.file_name %></div>
-                                    </td>
-                                    <td style="text-align: center;">
-                                        <% if (w.real_score !== null && w.real_score !== '' && w.real_score !== undefined) { %>
-                                            <span class="score-box real" style="display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px;"><%= w.real_score %> bal</span>
-                                        <% } else { %>
-                                            <span style="color: #94a3b8;">-</span>
-                                        <% } %>
-                                    </td>
-                                    <td style="text-align: center;">
-                                        <% if (isUnworked) { %>
-                                            <span class="badge" style="background: #f1f5f9; color: #94a3b8; font-weight: 700; font-size: 13px; padding: 4px 10px; border: 1px solid #cbd5e1;">0 dəfə</span>
-                                        <% } else if (count === 1) { %>
-                                            <span class="badge" style="background: #dbeafe; color: #1e40af; font-weight: 700; font-size: 13px; padding: 4px 10px; border: 1px solid #bfdbfe;">1 dəfə</span>
-                                        <% } else { %>
-                                            <span class="badge" style="background: #dcfce7; color: #15803d; font-weight: 800; font-size: 13px; padding: 4px 10px; border: 1px solid #86efac;"><%= count %> dəfə</span>
-                                        <% } %>
-                                    </td>
-                                    <td>
-                                        <% if (w.completed_teachers_names) { %>
-                                            <div style="font-size: 12px; color: #1e293b; line-height: 1.5; font-weight: 500;">
-                                                <%= w.completed_teachers_names %>
-                                            </div>
-                                        <% } else { %>
-                                            <span style="color: #94a3b8; font-style: italic; font-size: 12px;">Hələ heç bir marker tərəfindən tamamlanmayıb</span>
-                                        <% } %>
-                                    </td>
-                                </tr>
-                            <% }); %>
+                        <tbody id="distributionTableBody">
+                            <tr>
+                                <td colspan="9" style="text-align: center; padding: 30px; color: #64748b;">Yüklənir...</td>
+                            </tr>
                         </tbody>
                     </table>
                 <% } %>
             </div>
+            <% if (typeof worksDistribution !== 'undefined' && worksDistribution.length > 0) { %>
+                <div class="pagination-bar" id="distPaginationBar">
+                    <div class="pagination-left">
+                        <span id="distPageInfo">Göstərilir: 0 / 0</span>
+                        <label class="pagination-size-wrap">
+                            Səhifədə:
+                            <select id="distPageSizeSelect" class="pagination-size-select" onchange="changeDistPageSize(this.value)">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="pagination-controls" id="distPaginationControls"></div>
+                </div>
+            <% } %>
         </div>
 
     </div>
@@ -2660,6 +2665,187 @@
     </footer>
 
     <script>
+        // ==================== SƏHİFƏLƏMƏ MƏLUMATLARI (DOM PERFORMANSI ÜÇÜN) ====================
+        const ALL_TEACHERS_DATA = <%- JSON.stringify(teachers || []).replace(/</g, '\\u003c') %>;
+        const ALL_DISTRIBUTION_DATA = <%- JSON.stringify(typeof worksDistribution !== 'undefined' ? worksDistribution : []).replace(/</g, '\\u003c') %>;
+
+        let teachersCurrentPage = 1;
+        let teachersPageSize = 10;
+        let answersCurrentPage = 1;
+        let answersPageSize = 10;
+        let distCurrentPage = 1;
+        let distPageSize = 10;
+        let distRenderedOnce = false;
+
+        function escapeJsArg(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/\\/g, '\\\\')
+                .replace(/'/g, "\\'")
+                .replace(/"/g, '&quot;')
+                .replace(/\r/g, '')
+                .replace(/\n/g, ' ');
+        }
+
+        function escText(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function renderPaginationControls(containerId, currentPage, totalPages, onPageChangeFnName) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            let html = '';
+            html += `<button type="button" class="btn-page" onclick="${onPageChangeFnName}(1)" ${currentPage <= 1 ? 'disabled' : ''} title="İlk səhifə">⏮</button>`;
+            html += `<button type="button" class="btn-page" onclick="${onPageChangeFnName}(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''} title="Əvvəlki səhifə">◀ Geri</button>`;
+
+            // Səhifə nömrələri (kompakt)
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let p = 1; p <= totalPages; p++) pages.push(p);
+            } else {
+                pages.push(1);
+                if (currentPage > 3) pages.push('...');
+                const startP = Math.max(2, currentPage - 1);
+                const endP = Math.min(totalPages - 1, currentPage + 1);
+                for (let p = startP; p <= endP; p++) pages.push(p);
+                if (currentPage < totalPages - 2) pages.push('...');
+                pages.push(totalPages);
+            }
+
+            pages.forEach(p => {
+                if (p === '...') {
+                    html += `<span class="pagination-ellipsis">...</span>`;
+                } else {
+                    html += `<button type="button" class="btn-page ${p === currentPage ? 'active' : ''}" onclick="${onPageChangeFnName}(${p})">${p}</button>`;
+                }
+            });
+
+            html += `<button type="button" class="btn-page" onclick="${onPageChangeFnName}(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''} title="Növbəti səhifə">İrəli ▶</button>`;
+            html += `<button type="button" class="btn-page" onclick="${onPageChangeFnName}(${totalPages})" ${currentPage >= totalPages ? 'disabled' : ''} title="Son səhifə">⏭</button>`;
+
+            container.innerHTML = html;
+        }
+
+        // ==================== TAB 1: MÜƏLLİMLƏR SƏHİFƏLƏMƏ VƏ AXTARIŞ ====================
+        function goToTeachersPage(page) {
+            teachersCurrentPage = page;
+            renderTeachersTable(false);
+        }
+
+        function changeTeachersPageSize(size) {
+            teachersPageSize = Number(size) || 10;
+            teachersCurrentPage = 1;
+            renderTeachersTable(false);
+        }
+
+        function renderTeachersTable(resetPage = true) {
+            if (resetPage) teachersCurrentPage = 1;
+            const tbody = document.getElementById('teachersTableBody');
+            if (!tbody) return;
+
+            const searchEl = document.getElementById('teacherSearch');
+            const query = searchEl ? searchEl.value.toLowerCase().trim() : '';
+
+            let filtered = ALL_TEACHERS_DATA;
+            if (query) {
+                filtered = ALL_TEACHERS_DATA.filter(t => {
+                    const finStr = String(t.FIN || '').toLowerCase();
+                    const saaStr = String(t.SAA || '').toLowerCase();
+                    const subjStr = String(t.SUBJ_NAME || '').toLowerCase();
+                    return finStr.includes(query) || saaStr.includes(query) || subjStr.includes(query);
+                });
+            }
+
+            const total = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(total / teachersPageSize));
+            if (teachersCurrentPage > totalPages) teachersCurrentPage = totalPages;
+            if (teachersCurrentPage < 1) teachersCurrentPage = 1;
+
+            const startIdx = (teachersCurrentPage - 1) * teachersPageSize;
+            const endIdx = Math.min(startIdx + teachersPageSize, total);
+            const pageItems = filtered.slice(startIdx, endIdx);
+
+            const infoEl = document.getElementById('teachersPageInfo');
+            if (infoEl) {
+                if (total === 0) {
+                    infoEl.innerHTML = 'Nəticə tapılmadı (0 nəfər)';
+                } else {
+                    infoEl.innerHTML = `Göstərilir: <strong>${startIdx + 1} – ${endIdx}</strong> / <strong>${total}</strong> nəfər (Səhifə <strong>${teachersCurrentPage}</strong> / ${totalPages})`;
+                }
+            }
+            renderPaginationControls('teachersPaginationControls', teachersCurrentPage, totalPages, 'goToTeachersPage');
+
+            if (pageItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 36px; color: #64748b;">Axtarışa uyğun müəllim tapılmadı.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = pageItems.map(t => {
+                const isSaved = Boolean(t.hasAdminRating || t.is_admin_saved);
+                const finEsc = escText(t.FIN);
+                const saaEsc = escText(t.SAA);
+                const subjEsc = escText(t.SUBJ_NAME);
+                const finJs = escapeJsArg(t.FIN);
+                const saaJs = escapeJsArg(t.SAA);
+
+                const s1p1Html = t.s1p1
+                    ? '<span class="badge badge-success">✓ Tamamlandı</span>'
+                    : (t.draft_s1p1 ? '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>' : '<span class="badge badge-pending">Gözləyir</span>');
+
+                let s1p2Html = '';
+                if (t.s1p2) {
+                    s1p2Html = t.hasChangesInPart2
+                        ? `<span class="badge badge-changed" title="Müəllim 1-ci hissədəki rəy və ya balında düzəliş edib">✏️ Dəyişiklik edilib (${t.changedCount || 0} sual)</span>`
+                        : '<span class="badge badge-success">✓ Dəyişdirilməyib</span>';
+                } else if (t.draft_s1p2) {
+                    s1p2Html = '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>';
+                } else {
+                    s1p2Html = '<span class="badge badge-pending">Gözləyir</span>';
+                }
+
+                const s2p1Html = t.s2p1
+                    ? '<span class="badge badge-success">✓ Tamamlandı</span>'
+                    : (t.draft_s2p1 ? '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>' : '<span class="badge badge-pending">Gözləyir</span>');
+
+                const s2p2Html = t.s2p2
+                    ? '<span class="badge badge-success">✓ Tamamlandı</span>'
+                    : (t.draft_s2p2 ? '<span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">💾 Qaralama var</span>' : '<span class="badge badge-pending">Gözləyir</span>');
+
+                let actionsHtml = '';
+                if (t.s1p1 || t.s1p2 || t.s2p1 || t.s2p2 || t.hasDraft) {
+                    if (t.s1p1 || t.s1p2 || t.s2p1 || t.s2p2) {
+                        actionsHtml += `<button type="button" class="btn-action-view" onclick="viewTeacherDetails('${finJs}')">👁️ Ətraflı Bax</button> `;
+                    }
+                    actionsHtml += `<button type="button" class="btn-action-reset" onclick="confirmResetTeacher('${finJs}', '${saaJs}')">Sıfırla</button> `;
+                } else {
+                    actionsHtml += '<span style="font-size: 12px; color: #94a3b8; margin-right: 6px;">Hələ başlamayıb</span>';
+                }
+                actionsHtml += `<button type="button" class="btn-action-delete" onclick="confirmDeleteMarker('${finJs}', '${saaJs}')" title="Markeri sistemdən sil">🗑️ Sil</button>`;
+
+                return `
+                    <tr id="row-${finEsc}">
+                        <td>
+                            <span class="fin-badge ${isSaved ? 'fin-rated-green' : ''}" id="fin-badge-${finEsc}" title="${isSaved ? 'Qiymətləndirmə yadda saxlanılıb' : ''}">${finEsc}</span>
+                        </td>
+                        <td><strong>${saaEsc}</strong></td>
+                        <td>${subjEsc}</td>
+                        <td>${s1p1Html}</td>
+                        <td>${s1p2Html}</td>
+                        <td>${s2p1Html}</td>
+                        <td>${s2p2Html}</td>
+                        <td style="text-align: right; white-space: nowrap;">${actionsHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
         // ==================== ƏSAS CƏDVƏL TABLARI VƏ FİLTRLƏRİ ====================
         let activeMainTab = 'teachers';
         let answersStageFilter = 'all';
@@ -2677,29 +2863,142 @@
             document.getElementById('mainTabContentAnswers').style.display = tabName === 'answers' ? 'block' : 'none';
             const tabDist = document.getElementById('mainTabContentDistribution');
             if (tabDist) tabDist.style.display = tabName === 'distribution' ? 'block' : 'none';
+
+            if (tabName === 'distribution' && !distRenderedOnce) {
+                distRenderedOnce = true;
+                filterDistributionTable(false);
+            }
+            if (tabName === 'answers') {
+                filterAnswers(false);
+            }
         }
 
-        // TAB 3: Yazı İşləri Paylanma Cədvəlinin Filtrlənməsi
-        function filterDistributionTable() {
-            const search = (document.getElementById('distSearchInput').value || '').toLowerCase().trim();
-            const stageFilter = document.getElementById('distStageFilter').value;
-            const countFilter = document.getElementById('distCountFilter').value;
-            const rows = document.querySelectorAll('#distributionTable tbody tr.dist-row');
+        // TAB 3: Yazı İşləri Paylanma Cədvəlinin Filtrlənməsi və Səhifələnməsi
+        function goToDistPage(page) {
+            distCurrentPage = page;
+            filterDistributionTable(false);
+        }
 
-            rows.forEach(r => {
-                const stage = r.getAttribute('data-stage');
-                const count = Number(r.getAttribute('data-count') || 0);
-                const searchStr = r.getAttribute('data-search') || '';
+        function changeDistPageSize(size) {
+            distPageSize = Number(size) || 10;
+            distCurrentPage = 1;
+            filterDistributionTable(false);
+        }
 
-                let matchStage = (stageFilter === 'all' || stage === stageFilter);
-                let matchCount = true;
-                if (countFilter === 'unworked') matchCount = (count === 0);
-                else if (countFilter === 'worked') matchCount = (count > 0);
+        function filterDistributionTable(resetPage = true) {
+            if (resetPage) distCurrentPage = 1;
+            const tbody = document.getElementById('distributionTableBody');
+            if (!tbody) return;
 
-                let matchSearch = (!search || searchStr.includes(search));
+            const searchEl = document.getElementById('distSearchInput');
+            const stageEl = document.getElementById('distStageFilter');
+            const countEl = document.getElementById('distCountFilter');
 
-                r.style.display = (matchStage && matchCount && matchSearch) ? '' : 'none';
+            const search = searchEl ? searchEl.value.toLowerCase().trim() : '';
+            const stageFilter = stageEl ? stageEl.value : 'all';
+            const countFilter = countEl ? countEl.value : 'all';
+
+            const filtered = ALL_DISTRIBUTION_DATA.filter(w => {
+                const stage = String(w.stage || '');
+                const count = Number(w.completed_teachers_count || 0);
+                if (stageFilter !== 'all' && stage !== stageFilter) return false;
+                if (countFilter === 'unworked' && count !== 0) return false;
+                if (countFilter === 'worked' && count <= 0) return false;
+                if (search) {
+                    const searchStr = (
+                        String(w.pupil_code || '') + ' ' +
+                        String(w.file_name || '') + ' ' +
+                        String(w.sub_field || '') + ' ' +
+                        String(w.exam || '') + ' ' +
+                        String(w.task_number || '') + ' ' +
+                        String(w.completed_teachers_names || '')
+                    ).toLowerCase();
+                    if (!searchStr.includes(search)) return false;
+                }
+                return true;
             });
+
+            const total = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(total / distPageSize));
+            if (distCurrentPage > totalPages) distCurrentPage = totalPages;
+            if (distCurrentPage < 1) distCurrentPage = 1;
+
+            const startIdx = (distCurrentPage - 1) * distPageSize;
+            const endIdx = Math.min(startIdx + distPageSize, total);
+            const pageItems = filtered.slice(startIdx, endIdx);
+
+            const infoEl = document.getElementById('distPageInfo');
+            if (infoEl) {
+                if (total === 0) {
+                    infoEl.innerHTML = 'Nəticə tapılmadı (0 yazı işi)';
+                } else {
+                    infoEl.innerHTML = `Göstərilir: <strong>${startIdx + 1} – ${endIdx}</strong> / <strong>${total}</strong> yazı işi (Səhifə <strong>${distCurrentPage}</strong> / ${totalPages})`;
+                }
+            }
+            renderPaginationControls('distPaginationControls', distCurrentPage, totalPages, 'goToDistPage');
+
+            if (pageItems.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 36px; color: #64748b;">Filtrə uyğun yazı işi tapılmadı.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = pageItems.map((w, idx) => {
+                const count = w.completed_teachers_count || 0;
+                const isUnworked = (count === 0);
+                const rawUrl = w.image_path || ('/public/image_data/' + w.stage + '/' + w.subj + '/' + encodeURIComponent(w.file_name || ''));
+                const encodedUrl = encodeURI(rawUrl);
+                const titleStr = `AID: ${w.pupil_code || ''} | ${w.subj_name || ''} (İmtahan ${w.exam || ''}, Sual ${w.task_number || ''})`;
+
+                const stageBadge = w.stage === 1
+                    ? '<span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 700;">1-ci Mərhələ</span>'
+                    : '<span class="badge" style="background: #ccfbf1; color: #0f766e; font-weight: 700;">2-ci Mərhələ</span>';
+
+                const scoreHtml = (w.real_score !== null && w.real_score !== '' && w.real_score !== undefined)
+                    ? `<span class="score-box real" style="display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px;">${escText(w.real_score)} bal</span>`
+                    : '<span style="color: #94a3b8;">-</span>';
+
+                let countHtml = '';
+                if (isUnworked) {
+                    countHtml = '<span class="badge" style="background: #f1f5f9; color: #94a3b8; font-weight: 700; font-size: 13px; padding: 4px 10px; border: 1px solid #cbd5e1;">0 dəfə</span>';
+                } else if (count === 1) {
+                    countHtml = '<span class="badge" style="background: #dbeafe; color: #1e40af; font-weight: 700; font-size: 13px; padding: 4px 10px; border: 1px solid #bfdbfe;">1 dəfə</span>';
+                } else {
+                    countHtml = `<span class="badge" style="background: #dcfce7; color: #15803d; font-weight: 800; font-size: 13px; padding: 4px 10px; border: 1px solid #86efac;">${count} dəfə</span>`;
+                }
+
+                const namesHtml = w.completed_teachers_names
+                    ? `<div style="font-size: 12px; color: #1e293b; line-height: 1.5; font-weight: 500;">${escText(w.completed_teachers_names)}</div>`
+                    : '<span style="color: #94a3b8; font-style: italic; font-size: 12px;">Hələ heç bir marker tərəfindən tamamlanmayıb</span>';
+
+                return `
+                    <tr class="dist-row">
+                        <td style="text-align: center; color: #64748b; font-weight: 600;">${startIdx + idx + 1}</td>
+                        <td style="text-align: center;">
+                            <button type="button" class="btn-action-view" style="padding: 4px 8px; font-size: 11.5px; background: #3b82f6;"
+                                    onclick="openDistLightbox('${escapeJsArg(encodedUrl)}', '${escapeJsArg(titleStr)}')"
+                                    title="Şagirdin cavab vərəqinə bax">
+                                🔍 Bax
+                            </button>
+                        </td>
+                        <td>
+                            <strong>${escText(w.subj_name)}</strong>
+                            ${w.sub_field ? `<div style="font-size: 11px; color: #0284c7; font-weight: 600;">${escText(w.sub_field)}</div>` : ''}
+                        </td>
+                        <td>
+                            <span style="font-weight: 700; color: #1e3a8a;">İmt: ${escText(w.exam)}</span>
+                            <div style="font-size: 11.5px; color: #475569;">Sual №: ${escText(w.task_number)}</div>
+                        </td>
+                        <td>${stageBadge}</td>
+                        <td>
+                            <strong style="color: #0f172a;">${escText(w.pupil_code || '-')}</strong>
+                            <div style="font-size: 10.5px; color: #94a3b8; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escText(w.file_name)}">${escText(w.file_name)}</div>
+                        </td>
+                        <td style="text-align: center;">${scoreHtml}</td>
+                        <td style="text-align: center;">${countHtml}</td>
+                        <td>${namesHtml}</td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function openDistLightbox(imgUrl, title) {
@@ -2721,15 +3020,19 @@
         }
 
         function toggleAllSessionDetails(expand) {
-            const rows = document.querySelectorAll('.session-details-tr');
-            rows.forEach(r => {
-                r.style.display = expand ? 'table-row' : 'none';
-            });
-            const btns = document.querySelectorAll('.btn-toggle-subtable');
-            btns.forEach(b => {
-                b.classList.toggle('open', expand);
-                const arrow = b.querySelector('.arrow-indicator');
-                if (arrow) arrow.textContent = expand ? '▲' : '▼';
+            const sessionRows = document.querySelectorAll('.answer-session-row');
+            sessionRows.forEach(r => {
+                const sessionId = r.id.replace('session-row-', '');
+                const detailsRow = document.getElementById(`details-row-${sessionId}`);
+                const btn = document.getElementById(`btn-toggle-${sessionId}`);
+                const isVisible = r.style.display !== 'none';
+                const shouldShow = expand && isVisible;
+                if (detailsRow) detailsRow.style.display = shouldShow ? 'table-row' : 'none';
+                if (btn) {
+                    btn.classList.toggle('open', shouldShow);
+                    const arrow = btn.querySelector('.arrow-indicator');
+                    if (arrow) arrow.textContent = shouldShow ? '▲' : '▼';
+                }
             });
         }
 
@@ -2741,7 +3044,7 @@
             document.getElementById('chipStageS2P1').classList.toggle('active', stageVal === '2_1');
             const chipS2P2 = document.getElementById('chipStageS2P2');
             if (chipS2P2) chipS2P2.classList.toggle('active', stageVal === '2_2');
-            filterAnswers();
+            filterAnswers(true);
         }
 
         function toggleAnswersFilter(filterType) {
@@ -2752,20 +3055,32 @@
                 answersOnlyMismatch = !answersOnlyMismatch;
                 document.getElementById('chipToggleMismatch').classList.toggle('active', answersOnlyMismatch);
             }
-            filterAnswers();
+            filterAnswers(true);
         }
 
-        function filterAnswers() {
-            const query = (document.getElementById('answersSearch').value || '').toLowerCase();
-            const rows = document.querySelectorAll('.answer-session-row');
+        function goToAnswersPage(page) {
+            answersCurrentPage = page;
+            filterAnswers(false);
+        }
 
+        function changeAnswersPageSize(size) {
+            answersPageSize = Number(size) || 10;
+            answersCurrentPage = 1;
+            filterAnswers(false);
+        }
+
+        function filterAnswers(resetPage = true) {
+            if (resetPage) answersCurrentPage = 1;
+            const searchEl = document.getElementById('answersSearch');
+            const query = searchEl ? searchEl.value.toLowerCase().trim() : '';
+            const rows = Array.from(document.querySelectorAll('.answer-session-row'));
+
+            const matchingRows = [];
             rows.forEach(r => {
                 const stage = r.getAttribute('data-stage');
                 const changed = r.getAttribute('data-changed') === 'true';
                 const mismatch = r.getAttribute('data-mismatch') === 'true';
                 const searchStr = r.getAttribute('data-search') || '';
-                const sessionId = r.id.replace('session-row-', '');
-                const detailsRow = document.getElementById(`details-row-${sessionId}`);
 
                 let show = true;
                 if (answersStageFilter !== 'all' && stage !== answersStageFilter) show = false;
@@ -2773,11 +3088,43 @@
                 if (answersOnlyMismatch && !mismatch) show = false;
                 if (query && !searchStr.includes(query)) show = false;
 
-                r.style.display = show ? '' : 'none';
-                if (!show && detailsRow) {
-                    detailsRow.style.display = 'none';
+                if (show) {
+                    matchingRows.push(r);
+                } else {
+                    r.style.display = 'none';
+                    const sessionId = r.id.replace('session-row-', '');
+                    const detailsRow = document.getElementById(`details-row-${sessionId}`);
+                    if (detailsRow) detailsRow.style.display = 'none';
                 }
             });
+
+            const total = matchingRows.length;
+            const totalPages = Math.max(1, Math.ceil(total / answersPageSize));
+            if (answersCurrentPage > totalPages) answersCurrentPage = totalPages;
+            if (answersCurrentPage < 1) answersCurrentPage = 1;
+
+            const startIdx = (answersCurrentPage - 1) * answersPageSize;
+            const endIdx = Math.min(startIdx + answersPageSize, total);
+
+            matchingRows.forEach((r, idx) => {
+                const inPage = (idx >= startIdx && idx < endIdx);
+                r.style.display = inPage ? '' : 'none';
+                if (!inPage) {
+                    const sessionId = r.id.replace('session-row-', '');
+                    const detailsRow = document.getElementById(`details-row-${sessionId}`);
+                    if (detailsRow) detailsRow.style.display = 'none';
+                }
+            });
+
+            const infoEl = document.getElementById('answersPageInfo');
+            if (infoEl) {
+                if (total === 0) {
+                    infoEl.innerHTML = 'Nəticə tapılmadı (0 sessiya)';
+                } else {
+                    infoEl.innerHTML = `Göstərilir: <strong>${startIdx + 1} – ${endIdx}</strong> / <strong>${total}</strong> sessiya (Səhifə <strong>${answersCurrentPage}</strong> / ${totalPages})`;
+                }
+            }
+            renderPaginationControls('answersPaginationControls', answersCurrentPage, totalPages, 'goToAnswersPage');
         }
 
         // Cari filtr parametrlərinə uyğun olaraq Excel faylı yükləmək
@@ -2794,13 +3141,11 @@
 
         // Müəllimlər axtarışı (Tab 1)
         function filterTeachers() {
-            const input = document.getElementById('teacherSearch').value.toLowerCase();
-            const rows = document.querySelectorAll('#teachersTable tbody tr');
-            rows.forEach(r => {
-                const text = r.textContent.toLowerCase();
-                r.style.display = text.includes(input) ? '' : 'none';
-            });
+            renderTeachersTable(true);
         }
+
+        // İlk açılışda yalnız 10 nəfəri dərhal render edirik
+        renderTeachersTable(true);
 
         let currentTeacherData = null;
         let currentActiveStageTab = 's1p2'; // Default olaraq dəyişikliklərin göründüyü hissəyə fokuslanır
@@ -3376,7 +3721,12 @@
                     currentTeacherData.teacher.is_admin_saved = 1;
                 }
 
-                // 1. Ana cədvəldə FİN-in ətrafını dərhal açıq yaşıl edirik
+                // 1. Ana cədvəldə və yaddaşdakı siyahıda FİN-in ətrafını dərhal açıq yaşıl edirik
+                const savedTeacherItem = ALL_TEACHERS_DATA.find(x => x.FIN === fin);
+                if (savedTeacherItem) {
+                    savedTeacherItem.is_admin_saved = true;
+                    savedTeacherItem.hasAdminRating = true;
+                }
                 const finBadge = document.getElementById('fin-badge-' + fin);
                 if (finBadge) {
                     finBadge.classList.add('fin-rated-green');
