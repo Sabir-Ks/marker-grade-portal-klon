@@ -321,6 +321,86 @@ async function initDatabase() {
 }
 initDatabase();
 
+// Admin qiymətləndirmə statusunu (yaşıl / sarı / adi) hesablayan köməkçi funksiyalar
+// Qayda:
+// - Yalnız admin_rating (Tam / Qismən / Səhv) yoxlanılır, admin_note (şərh) nəzərə alınmır.
+// - 1.2 və 2.2 mərhələlərinin HƏR İKİSİ mövcud olub bütün tapşırıqları qiymətləndirilibsə -> 'green' (1.1 və 2.1 olmasa belə)
+// - Əks halda 4 mərhələdən (1.1, 1.2, 2.1, 2.2) hər hansı birində ən azı 1 tapşırıq qiymətləndirilibsə -> 'yellow'
+// - Heç bir tapşırıq qiymətləndirilməyibsə -> 'none'
+const VALID_ADMIN_RATINGS = new Set(['Tam', 'Qismən', 'Səhv']);
+
+function isTaskAdminRated(ev) {
+    if (!ev || !ev.admin_rating) return false;
+    return VALID_ADMIN_RATINGS.has(String(ev.admin_rating).trim());
+}
+
+function computeTeacherAdminRatingStatus(s1p1Evals = [], s1p2Evals = [], s2p1Evals = [], s2p2Evals = []) {
+    const s1p1Rated = s1p1Evals.filter(isTaskAdminRated).length;
+    const s1p2Rated = s1p2Evals.filter(isTaskAdminRated).length;
+    const s2p1Rated = s2p1Evals.filter(isTaskAdminRated).length;
+    const s2p2Rated = s2p2Evals.filter(isTaskAdminRated).length;
+
+    const s1p2Total = s1p2Evals.length;
+    const s2p2Total = s2p2Evals.length;
+
+    const isS1P2Complete = s1p2Total > 0 && s1p2Rated === s1p2Total;
+    const isS2P2Complete = s2p2Total > 0 && s2p2Rated === s2p2Total;
+    const totalRated = s1p1Rated + s1p2Rated + s2p1Rated + s2p2Rated;
+
+    let status = 'none';
+    if (isS1P2Complete && isS2P2Complete) {
+        status = 'green';
+    } else if (totalRated > 0) {
+        status = 'yellow';
+    }
+
+    return {
+        status,
+        s1p1Rated,
+        s1p1Total: s1p1Evals.length,
+        s1p2Rated,
+        s1p2Total,
+        s2p1Rated,
+        s2p1Total: s2p1Evals.length,
+        s2p2Rated,
+        s2p2Total,
+        totalRated
+    };
+}
+
+async function getTeacherAdminRatingStatusFromDb(markerFin) {
+    const [sessRows] = await db.query(
+        'SELECT id, stage, part FROM exam_sessions WHERE marker_fin = ? AND status = "completed" ORDER BY id DESC',
+        [markerFin]
+    );
+    const latestSessionIds = {};
+    for (const s of sessRows) {
+        const key = `${s.stage}_${s.part}`;
+        if (!latestSessionIds[key]) {
+            latestSessionIds[key] = s.id;
+        }
+    }
+    const ids = Object.values(latestSessionIds);
+    if (ids.length === 0) {
+        return computeTeacherAdminRatingStatus([], [], [], []);
+    }
+    const [evalRows] = await db.query(
+        'SELECT session_id, admin_rating FROM exam_evaluations WHERE session_id IN (?)',
+        [ids]
+    );
+    const bySess = {};
+    for (const r of evalRows) {
+        if (!bySess[r.session_id]) bySess[r.session_id] = [];
+        bySess[r.session_id].push(r);
+    }
+    return computeTeacherAdminRatingStatus(
+        latestSessionIds['1_1'] ? (bySess[latestSessionIds['1_1']] || []) : [],
+        latestSessionIds['1_2'] ? (bySess[latestSessionIds['1_2']] || []) : [],
+        latestSessionIds['2_1'] ? (bySess[latestSessionIds['2_1']] || []) : [],
+        latestSessionIds['2_2'] ? (bySess[latestSessionIds['2_2']] || []) : []
+    );
+}
+
 // Bal dəyərlərini vahid formata salan köməkçi funksiya (məs: "2.00" -> "2", "0.00" -> "0")
 function formatScoreValue(val) {
     if (val === null || val === undefined) return '';
@@ -2307,11 +2387,14 @@ app.get('/admin', requireAdmin, async (request, response) => {
             });
         }
 
-        // Sessiyaları müəllim üzrə xəritələndiririk (Tab 1 üçün)
+        // Sessiyaları müəllim üzrə xəritələndiririk (Tab 1 üçün — hər mərhələ/hissə üzrə ən son tamamlanmış sessiya)
         const sessionMap = {};
         for (const s of sessions) {
             if (!sessionMap[s.marker_fin]) sessionMap[s.marker_fin] = {};
-            sessionMap[s.marker_fin][`${s.stage}_${s.part}`] = s;
+            const spKey = `${s.stage}_${s.part}`;
+            if (!sessionMap[s.marker_fin][spKey]) {
+                sessionMap[s.marker_fin][spKey] = s;
+            }
         }
 
         let s1p1Count = 0;
@@ -2320,18 +2403,17 @@ app.get('/admin', requireAdmin, async (request, response) => {
         let s2p2Count = 0;
         let totalDraftsCount = 0;
 
-        const ratedTeachersFinSet = new Set(
-            allEvaluations
-                .filter(e => e.admin_rating && String(e.admin_rating).trim() !== '')
-                .map(e => e.marker_fin)
-        );
-
         const teacherList = teachers.map(t => {
             const userSessions = sessionMap[t.FIN] || {};
-            const s1p1 = !!userSessions['1_1'];
-            const s1p2 = !!userSessions['1_2'];
-            const s2p1 = !!userSessions['2_1'];
-            const s2p2 = !!userSessions['2_2'];
+            const s1p1Sess = userSessions['1_1'];
+            const s1p2Sess = userSessions['1_2'];
+            const s2p1Sess = userSessions['2_1'];
+            const s2p2Sess = userSessions['2_2'];
+
+            const s1p1 = !!s1p1Sess;
+            const s1p2 = !!s1p2Sess;
+            const s2p1 = !!s2p1Sess;
+            const s2p2 = !!s2p2Sess;
 
             if (s1p1) s1p1Count++;
             if (s1p2) s1p2Count++;
@@ -2348,6 +2430,13 @@ app.get('/admin', requireAdmin, async (request, response) => {
             const hasDraft = draft_s1p1 || draft_s1p2 || draft_s2p1 || draft_s2p2;
             if (hasDraft) totalDraftsCount++;
 
+            const ratingSummary = computeTeacherAdminRatingStatus(
+                s1p1Sess ? (evalsBySession[s1p1Sess.id] || []) : [],
+                s1p2Sess ? (evalsBySession[s1p2Sess.id] || []) : [],
+                s2p1Sess ? (evalsBySession[s2p1Sess.id] || []) : [],
+                s2p2Sess ? (evalsBySession[s2p2Sess.id] || []) : []
+            );
+
             return {
                 FIN: t.FIN,
                 SAA: t.SAA,
@@ -2363,9 +2452,11 @@ app.get('/admin', requireAdmin, async (request, response) => {
                 draft_s1p1,
                 draft_s1p2,
                 draft_s2p1,
-                draft_s2p2,
-                is_admin_saved: Boolean(t.is_admin_saved || ratedTeachersFinSet.has(t.FIN)),
-                hasAdminRating: Boolean(t.is_admin_saved || ratedTeachersFinSet.has(t.FIN))
+                draft_s2p2,
+                adminRatingStatus: ratingSummary.status,
+                adminRatingSummary: ratingSummary,
+                is_admin_saved: ratingSummary.status === 'green',
+                hasAdminRating: ratingSummary.status !== 'none'
             };
         });
 
@@ -3073,10 +3164,13 @@ app.post('/admin/api/teacher/save-evaluations', requireAdmin, async (request, re
         // markers14 cədvəlində is_admin_saved = 1 kimi qeyd edirik
         await db.query('UPDATE markers14 SET is_admin_saved = 1 WHERE FIN = ?', [fin]);
 
+        const teacherRatingSummary = await getTeacherAdminRatingStatusFromDb(fin);
+
         return response.json({
             success: true,
             message: 'Müəllimin qiymətləndirməsi uğurla yadda saxlanıldı.',
-            fin
+            fin,
+            teacherRatingSummary
         });
     } catch (err) {
         console.error('save-evaluations xətası:', err);
@@ -3136,15 +3230,19 @@ app.post('/admin/api/evaluation/rate', requireAdmin, async (request, response) =
         const qismenCount = sessionEvals.filter(r => r.admin_rating === 'Qismən').length;
         const sehvCount = sessionEvals.filter(r => r.admin_rating === 'Səhv').length;
 
+        const teacherRatingSummary = await getTeacherAdminRatingStatusFromDb(ev.marker_fin);
+
         return response.json({
             success: true,
             evalId: idNum,
             sessionId: ev.session_id,
+            markerFin: ev.marker_fin,
             admin_rating: updatedRating,
             rating: updatedRating,
             admin_note: updatedNote,
             note: updatedNote,
-            sessionCounts: { tamCount, qismenCount, sehvCount }
+            sessionCounts: { tamCount, qismenCount, sehvCount },
+            teacherRatingSummary
         });
     } catch (err) {
         console.error('Admin qiymətləndirmə xətası:', err);

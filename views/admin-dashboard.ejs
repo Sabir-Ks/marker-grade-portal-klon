@@ -1597,6 +1597,12 @@
             border: 2px solid #4ade80 !important;
             box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
         }
+        .fin-badge.fin-rated-yellow {
+            background-color: #fef9c3 !important;
+            color: #a16207 !important;
+            border: 2px solid #facc15 !important;
+            box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.28);
+        }
 
         /* Qiymətləndirməni Yadda Saxla düyməsi */
         .btn-save-evals {
@@ -2733,6 +2739,75 @@
             container.innerHTML = html;
         }
 
+        // ==================== FİN RƏNG STATUSU (YAŞIL / SARI / ADİ) ====================
+        function getFinStatusTooltip(summary, statusOverride) {
+            const st = statusOverride || (summary && summary.status) || 'none';
+            if (st === 'green') {
+                if (summary) {
+                    return `Tam qiymətləndirilib (1.2: ${summary.s1p2Rated}/${summary.s1p2Total}, 2.2: ${summary.s2p2Rated}/${summary.s2p2Total})`;
+                }
+                return '1.2 və 2.2 tam qiymətləndirilib';
+            }
+            if (st === 'yellow') {
+                if (summary) {
+                    return `Qismən qiymətləndirilib (1.2: ${summary.s1p2Rated}/${summary.s1p2Total}, 2.2: ${summary.s2p2Rated}/${summary.s2p2Total} | Cəmi qiymətləndirilən: ${summary.totalRated})`;
+                }
+                return 'Qismən qiymətləndirilib (1.2 və 2.2 tam tamamlanmayıb)';
+            }
+            return '';
+        }
+
+        function computeLocalTeacherRatingSummary(teacherData) {
+            const valid = new Set(['Tam', 'Qismən', 'Səhv']);
+            const isRated = e => Boolean(e && e.admin_rating && valid.has(String(e.admin_rating).trim()));
+            const s1p1 = (teacherData && teacherData.s1p1) || [];
+            const s1p2 = (teacherData && teacherData.s1p2) || [];
+            const s2p1 = (teacherData && teacherData.s2p1) || [];
+            const s2p2 = (teacherData && teacherData.s2p2) || [];
+
+            const s1p1Rated = s1p1.filter(isRated).length;
+            const s1p2Rated = s1p2.filter(isRated).length;
+            const s2p1Rated = s2p1.filter(isRated).length;
+            const s2p2Rated = s2p2.filter(isRated).length;
+            const s1p2Total = s1p2.length;
+            const s2p2Total = s2p2.length;
+            const totalRated = s1p1Rated + s1p2Rated + s2p1Rated + s2p2Rated;
+
+            let status = 'none';
+            if (s1p2Total > 0 && s1p2Rated === s1p2Total && s2p2Total > 0 && s2p2Rated === s2p2Total) {
+                status = 'green';
+            } else if (totalRated > 0) {
+                status = 'yellow';
+            }
+
+            return {
+                status,
+                s1p1Rated, s1p1Total: s1p1.length,
+                s1p2Rated, s1p2Total,
+                s2p1Rated, s2p1Total: s2p1.length,
+                s2p2Rated, s2p2Total,
+                totalRated
+            };
+        }
+
+        function applyTeacherFinBadgeStatus(fin, summary) {
+            if (!fin || !summary) return;
+            const st = summary.status || 'none';
+            const tItem = ALL_TEACHERS_DATA.find(x => x.FIN === fin);
+            if (tItem) {
+                tItem.adminRatingStatus = st;
+                tItem.adminRatingSummary = summary;
+                tItem.is_admin_saved = (st === 'green');
+                tItem.hasAdminRating = (st !== 'none');
+            }
+            const finBadge = document.getElementById('fin-badge-' + fin);
+            if (finBadge) {
+                finBadge.classList.toggle('fin-rated-green', st === 'green');
+                finBadge.classList.toggle('fin-rated-yellow', st === 'yellow');
+                finBadge.setAttribute('title', getFinStatusTooltip(summary, st));
+            }
+        }
+
         // ==================== TAB 1: MÜƏLLİMLƏR SƏHİFƏLƏMƏ VƏ AXTARIŞ ====================
         function goToTeachersPage(page) {
             teachersCurrentPage = page;
@@ -2788,7 +2863,9 @@
             }
 
             tbody.innerHTML = pageItems.map(t => {
-                const isSaved = Boolean(t.hasAdminRating || t.is_admin_saved);
+                const finStatus = t.adminRatingStatus || 'none';
+                const finClass = finStatus === 'green' ? 'fin-rated-green' : (finStatus === 'yellow' ? 'fin-rated-yellow' : '');
+                const finTitle = getFinStatusTooltip(t.adminRatingSummary, finStatus);
                 const finEsc = escText(t.FIN);
                 const saaEsc = escText(t.SAA);
                 const subjEsc = escText(t.SUBJ_NAME);
@@ -2832,7 +2909,7 @@
                 return `
                     <tr id="row-${finEsc}">
                         <td>
-                            <span class="fin-badge ${isSaved ? 'fin-rated-green' : ''}" id="fin-badge-${finEsc}" title="${isSaved ? 'Qiymətləndirmə yadda saxlanılıb' : ''}">${finEsc}</span>
+                            <span class="fin-badge ${finClass}" id="fin-badge-${finEsc}" title="${escText(finTitle)}">${finEsc}</span>
                         </td>
                         <td><strong>${saaEsc}</strong></td>
                         <td>${subjEsc}</td>
@@ -3721,17 +3798,9 @@
                     currentTeacherData.teacher.is_admin_saved = 1;
                 }
 
-                // 1. Ana cədvəldə və yaddaşdakı siyahıda FİN-in ətrafını dərhal açıq yaşıl edirik
-                const savedTeacherItem = ALL_TEACHERS_DATA.find(x => x.FIN === fin);
-                if (savedTeacherItem) {
-                    savedTeacherItem.is_admin_saved = true;
-                    savedTeacherItem.hasAdminRating = true;
-                }
-                const finBadge = document.getElementById('fin-badge-' + fin);
-                if (finBadge) {
-                    finBadge.classList.add('fin-rated-green');
-                    finBadge.setAttribute('title', 'Qiymətləndirmə yadda saxlanılıb');
-                }
+                // 1. Ana cədvəldə və yaddaşdakı siyahıda FİN rəngini dəqiq statusa (yaşıl/sarı) görə yeniləyirik
+                const finalSummary = data.teacherRatingSummary || computeLocalTeacherRatingSummary(currentTeacherData);
+                applyTeacherFinBadgeStatus(fin, finalSummary);
 
                 // 2. Düymələrin vizual feedback-i
                 saveBtns.forEach(b => {
@@ -3746,7 +3815,13 @@
                     });
                 }, 2200);
 
-                showSaveToast(`Müəllimin qiymətləndirməsi uğurla yadda saxlanıldı! FİN (${fin}) siyahıda açıq yaşıl rənglə qeyd edildi.`);
+                if (finalSummary.status === 'green') {
+                    showSaveToast(`Qiymətləndirmə yadda saxlanıldı! 1.2 və 2.2 tam bitdiyi üçün FİN (${fin}) yaşıl rənglə qeyd edildi.`);
+                } else if (finalSummary.status === 'yellow') {
+                    showSaveToast(`Qiymətləndirmə yadda saxlanıldı! 1.2 və 2.2 tam bitmədiyi üçün FİN (${fin}) sarı rəngdə göstərilir.`);
+                } else {
+                    showSaveToast(`Məlumat yadda saxlanıldı.`);
+                }
             } catch (err) {
                 console.error('saveCurrentTeacherEvaluations xətası:', err);
                 alert('Serverlə əlaqə xətası baş verdi.');
@@ -3824,6 +3899,9 @@
                     const it = tList.find(x => x.id == evalId);
                     if (it) it.admin_rating = nextRating;
                 });
+                if (currentTeacherData.teacher && currentTeacherData.teacher.FIN) {
+                    applyTeacherFinBadgeStatus(currentTeacherData.teacher.FIN, computeLocalTeacherRatingSummary(currentTeacherData));
+                }
             }
             updateSaveButtonState();
 
@@ -3902,6 +3980,11 @@
                 }
 
                 syncEvalInCurrentTeacherData(evalId, { admin_rating: savedRating || null, admin_note: savedNote || null });
+                if (data.markerFin && data.teacherRatingSummary) {
+                    applyTeacherFinBadgeStatus(data.markerFin, data.teacherRatingSummary);
+                } else if (window.currentTeacherData && currentTeacherData.teacher && currentTeacherData.teacher.FIN) {
+                    applyTeacherFinBadgeStatus(currentTeacherData.teacher.FIN, computeLocalTeacherRatingSummary(currentTeacherData));
+                }
                 showEvalSaveToast(evalId);
             } catch (err) {
                 console.error('Admin rating xətası:', err);
