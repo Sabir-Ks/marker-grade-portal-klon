@@ -2114,6 +2114,34 @@ app.get('/admin/login', (request, response) => {
     response.render('admin-login', { errorMessage: null });
 });
 
+// Yalnız superadmin Aydın Qasımov (aydin.dim14) üçün icazə middleware-i
+function requireSuperAdminAydin(request, response, next) {
+    if (!request.session || !request.session.isAdmin) {
+        if (request.session) {
+            request.session.adminReturnTo = request.originalUrl || '/stats';
+        }
+        return response.redirect('/admin/login');
+    }
+    const currentUser = String(request.session.adminUser || '').trim().toLowerCase();
+    if (currentUser !== 'aydin.dim14') {
+        return response.status(403).send(`
+            <!DOCTYPE html>
+            <html lang="az">
+            <head><meta charset="UTF-8"><title>İcazə Yoxdur</title></head>
+            <body style="font-family: 'Segoe UI', sans-serif; background: #f1f5f9; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0;">
+                <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 32px; max-width: 440px; text-align: center; box-shadow: 0 10px 25px rgba(15,23,42,0.08);">
+                    <div style="font-size: 40px; margin-bottom: 10px;">🔒</div>
+                    <h2 style="margin: 0 0 8px; color: #0f172a;">Giriş icazəsi yoxdur</h2>
+                    <p style="color: #64748b; font-size: 14px; margin: 0 0 20px;">Bu statistika səhifəsi yalnız superadmin (Aydın Qasımov) üçün nəzərdə tutulub.</p>
+                    <a href="/admin" style="display: inline-block; padding: 10px 18px; background: #1e3a8a; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">← Admin Panelə Qayıt</a>
+                </div>
+            </body>
+            </html>
+        `);
+    }
+    return next();
+}
+
 // Admin giriş sorğusu
 app.post('/admin/login', (request, response) => {
     const { username, password } = request.body;
@@ -2129,6 +2157,11 @@ app.post('/admin/login', (request, response) => {
         request.session.isAdmin = true;
         request.session.adminUser = cleanUser === 'admin' ? 'aydin.dim14' : cleanUser;
         request.session.adminInfo = account;
+        const returnTo = request.session.adminReturnTo;
+        delete request.session.adminReturnTo;
+        if (returnTo && typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+            return response.redirect(returnTo);
+        }
         return response.redirect('/admin');
     }
     response.render('admin-login', { errorMessage: 'İstifadəçi adı və ya şifrə yanlışdır!' });
@@ -2140,8 +2173,173 @@ app.get('/admin/logout', (request, response) => {
         request.session.isAdmin = false;
         request.session.adminUser = null;
         request.session.adminInfo = null;
+        request.session.adminReturnTo = null;
     }
     response.redirect('/admin/login');
+});
+
+// ==================== SUPERADMİN STATİSTİKA SƏHİFƏSİ (/stats) ====================
+function sanitizeExcelSheetName(rawName, usedNames) {
+    let base = String(rawName || 'Admin')
+        .replace(/[\\/*?:\[\]]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!base) base = 'Admin';
+    base = base.slice(0, 31);
+    let candidate = base;
+    let counter = 2;
+    while (usedNames.has(candidate.toLowerCase())) {
+        const suffix = ` (${counter})`;
+        candidate = base.slice(0, 31 - suffix.length) + suffix;
+        counter++;
+    }
+    usedNames.add(candidate.toLowerCase());
+    return candidate;
+}
+
+function formatStatPercent(part, total) {
+    if (!total || total <= 0) return { pctNum: 0, pctStr: '0%' };
+    const pctNum = Math.round((part / total) * 1000) / 10;
+    const pctStr = (Number.isInteger(pctNum) ? String(pctNum) : pctNum.toFixed(1)) + '%';
+    return { pctNum, pctStr };
+}
+
+async function buildAdminStatsReport() {
+    const [markersRows] = await db.query('SELECT FIN, SUBJ FROM markers14');
+    const [sessionsRows] = await db.query('SELECT id, marker_fin, stage, part FROM exam_sessions WHERE status = "completed" ORDER BY id DESC');
+    const [evalRows] = await db.query('SELECT session_id, admin_rating FROM exam_evaluations');
+
+    // Hər müəllimin hər (stage, part) üzrə ən son tamamlanmış sessiyası
+    const sessionMap = {};
+    for (const s of sessionsRows) {
+        if (!sessionMap[s.marker_fin]) sessionMap[s.marker_fin] = {};
+        const key = `${s.stage}_${s.part}`;
+        if (!sessionMap[s.marker_fin][key]) {
+            sessionMap[s.marker_fin][key] = s.id;
+        }
+    }
+
+    const evalsBySession = {};
+    for (const e of evalRows) {
+        if (!evalsBySession[e.session_id]) evalsBySession[e.session_id] = [];
+        evalsBySession[e.session_id].push(e);
+    }
+
+    // Hər müəllim üçün iştirak (ən azı 1 tamamlanmış sessiya) və yaşıl/sarı statusu
+    const teacherStatusList = markersRows.map(m => {
+        const uSess = sessionMap[m.FIN] || {};
+        const participated = Boolean(uSess['1_1'] || uSess['1_2'] || uSess['2_1'] || uSess['2_2']);
+        if (!participated) {
+            return { FIN: m.FIN, SUBJ: Number(m.SUBJ), participated: false, status: 'none' };
+        }
+        const summary = computeTeacherAdminRatingStatus(
+            uSess['1_1'] ? (evalsBySession[uSess['1_1']] || []) : [],
+            uSess['1_2'] ? (evalsBySession[uSess['1_2']] || []) : [],
+            uSess['2_1'] ? (evalsBySession[uSess['2_1']] || []) : [],
+            uSess['2_2'] ? (evalsBySession[uSess['2_2']] || []) : []
+        );
+        return { FIN: m.FIN, SUBJ: Number(m.SUBJ), participated: true, status: summary.status };
+    });
+
+    const usedSheetNames = new Set();
+    const adminStats = [];
+
+    for (const [username, info] of Object.entries(ADMIN_ACCOUNTS)) {
+        const isSuperAdmin = info.allowedSubjs === null;
+        const allowedSet = isSuperAdmin ? null : new Set(info.allowedSubjs.map(Number));
+
+        const scopedParticipated = teacherStatusList.filter(t => {
+            if (!t.participated) return false;
+            if (isSuperAdmin) return true;
+            return allowedSet.has(t.SUBJ);
+        });
+
+        const participatedCount = scopedParticipated.length;
+        const greenCount = scopedParticipated.filter(t => t.status === 'green').length;
+        const yellowCount = scopedParticipated.filter(t => t.status === 'yellow').length;
+
+        const greenPctObj = formatStatPercent(greenCount, participatedCount);
+        const yellowPctObj = formatStatPercent(yellowCount, participatedCount);
+
+        const subjectsLabel = isSuperAdmin
+            ? 'Bütün fənlər'
+            : info.allowedSubjs.map(id => getSubjectName(id)).join(', ');
+
+        const sheetName = sanitizeExcelSheetName(info.name, usedSheetNames);
+
+        adminStats.push({
+            username,
+            name: info.name,
+            role: info.role,
+            isSuperAdmin,
+            subjectsLabel,
+            sheetName,
+            participatedCount,
+            greenCount,
+            yellowCount,
+            greenPctNum: greenPctObj.pctNum,
+            yellowPctNum: yellowPctObj.pctNum,
+            greenPctStr: greenPctObj.pctStr,
+            yellowPctStr: yellowPctObj.pctStr,
+            greenDisplay: `${greenCount} (${greenPctObj.pctStr})`,
+            yellowDisplay: `${yellowCount} (${yellowPctObj.pctStr})`
+        });
+    }
+
+    return adminStats;
+}
+
+app.get('/stats', requireSuperAdminAydin, async (request, response) => {
+    try {
+        response.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        const adminStats = await buildAdminStatsReport();
+        const adminUser = request.session.adminUser || 'aydin.dim14';
+        const adminInfo = ADMIN_ACCOUNTS[adminUser] || { name: 'Aydın Qasımov' };
+        const now = new Date();
+        const generatedAt = now.toLocaleString('az-AZ', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        return response.render('stats', {
+            adminName: adminInfo.name,
+            adminStats,
+            generatedAt
+        });
+    } catch (err) {
+        console.error('/stats xətası:', err);
+        return response.status(500).send('Statistika yüklənərkən xəta baş verdi: ' + err.message);
+    }
+});
+
+app.get('/stats/export-excel', requireSuperAdminAydin, async (request, response) => {
+    try {
+        const adminStats = await buildAdminStatsReport();
+        const wb = xlsx.utils.book_new();
+
+        for (const st of adminStats) {
+            const aoa = [
+                ['Ümumi yoxlanılan müəllim sayı (faizi)', st.greenDisplay],
+                ['Qismən yoxlanılan müəllim sayı (faizi)', st.yellowDisplay],
+                ['Ümumi iştirak edən müəllim sayı', st.participatedCount]
+            ];
+            const ws = xlsx.utils.aoa_to_sheet(aoa);
+            ws['!cols'] = [{ wch: 42 }, { wch: 18 }];
+            xlsx.utils.book_append_sheet(wb, ws, st.sheetName);
+        }
+
+        const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+        const dateStr = new Date().toISOString().slice(0, 10);
+        response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        response.setHeader('Content-Disposition', `attachment; filename="admin_statistika_${dateStr}.xlsx"`);
+        return response.send(buf);
+    } catch (err) {
+        console.error('/stats/export-excel xətası:', err);
+        return response.status(500).send('Excel faylı yaradılarkən xəta baş verdi: ' + err.message);
+    }
 });
 
 // Admin əsas paneli

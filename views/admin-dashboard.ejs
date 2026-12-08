@@ -1837,6 +1837,12 @@
                 </div>
             <% } %>
 
+            <% if (adminUser === 'aydin.dim14') { %>
+                <a href="/stats" class="btn-nav-upload" style="background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.5); text-decoration: none;" title="Adminlər üzrə qiymətləndirmə statistikası (/stats)">
+                    <span>📊</span> Statistika
+                </a>
+            <% } %>
+
             <button type="button" class="btn-nav-upload" onclick="openUploadEncoderModal()" title="Etalon balları və rəyləri Excel (.xlsx) ilə yenilə">
                 <span>📊</span> Etalon Qeydləri Yenilə (.xlsx)
             </button>
