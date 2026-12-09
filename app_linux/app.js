@@ -3868,11 +3868,25 @@ app.post('/admin/api/upload-encoder', requireAdmin, async (request, response) =>
         encoderNotesCache = null;
         getEncoderNotes();
 
-        // 3. MySQL exam_evaluations cədvəlində mövcud qiymətləndirmələri yeniləyirik
+        // 3. MySQL student_works və exam_evaluations cədvəllərində etalon balları və rəyləri yeniləyirik
         let dbRowsUpdated = 0;
+        let swRowsUpdated = 0;
         for (const aid of Object.keys(validUpdates)) {
             const item = validUpdates[aid];
+            const parsedNumScore = (item.result !== '' && item.result !== null && item.result !== undefined && !isNaN(Number(String(item.result).replace(',', '.'))))
+                ? Number(String(item.result).replace(',', '.'))
+                : null;
+
             if (item.imageFiles && item.imageFiles.length > 0) {
+                const [swRes] = await db.query(
+                    `UPDATE student_works
+                     SET real_score = COALESCE(?, real_score),
+                         etalon_note = CASE WHEN ? != '' THEN ? ELSE etalon_note END
+                     WHERE file_name IN (?)`,
+                    [parsedNumScore, item.note || '', item.note || '', item.imageFiles]
+                );
+                swRowsUpdated += (swRes.affectedRows || 0);
+
                 const [res] = await db.query(
                     `UPDATE exam_evaluations 
                      SET encoder_result = ?, encoder_note = ? 
@@ -3881,6 +3895,15 @@ app.post('/admin/api/upload-encoder', requireAdmin, async (request, response) =>
                 );
                 dbRowsUpdated += (res.affectedRows || 0);
             } else {
+                const [swRes] = await db.query(
+                    `UPDATE student_works
+                     SET real_score = COALESCE(?, real_score),
+                         etalon_note = CASE WHEN ? != '' THEN ? ELSE etalon_note END
+                     WHERE pupil_code = ? OR file_name LIKE ?`,
+                    [parsedNumScore, item.note || '', item.note || '', aid, `${aid}_%`]
+                );
+                swRowsUpdated += (swRes.affectedRows || 0);
+
                 const [res] = await db.query(
                     `UPDATE exam_evaluations 
                      SET encoder_result = ?, encoder_note = ? 
@@ -3890,6 +3913,9 @@ app.post('/admin/api/upload-encoder', requireAdmin, async (request, response) =>
                 dbRowsUpdated += (res.affectedRows || 0);
             }
         }
+
+        // Yaddaşdakı student_works xəritəsini dərhal yeniləyirik ki, yeni etalon balı dərhal və restartdan sonra qalsın
+        await refreshStudentWorksMap();
 
         // 4. Aktiv qaralamalarda (exam_drafts) varsa onları da yeniləyirik
         try {
@@ -4246,6 +4272,13 @@ app.post('/api/tasks-manager/work/save', requireAdminOrTeacher, async (request, 
                 task_id || null, numSubj, cleanExam, cleanNumber, numStage,
                 cleanAid, file_name, image_path, parsedScore, workMaxScore, cleanNote, id
             ]);
+
+            // Eyni fayl adı və mərhələdə təkrar (dublikat) sətir varsa, onları da sinxron yeniləyirik ki, köhnə bal göstərməsin
+            await db.query(`
+                UPDATE student_works
+                SET real_score = ?, max_score = ?, etalon_note = ?
+                WHERE file_name = ? AND stage = ? AND subj = ? AND id != ?
+            `, [parsedScore, workMaxScore, cleanNote, file_name, numStage, numSubj, id]);
 
             // Eyni fayl adına malik mövcud qiymətləndirmələri də etalona uyğun yeniləyirik
             const formattedScore = parsedScore !== null ? formatScoreValue(parsedScore) : null;
