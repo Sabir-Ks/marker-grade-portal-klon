@@ -411,7 +411,7 @@ function formatScoreValue(val) {
     return str;
 }
 
-// database.sql faylından heç bir mövcud müəllimi və ya digər fənn tapşırığını silmədən təhlükəsiz sinxronizasiya
+// database.sql faylından heç bir mövcud müəllimi, etalon balını və ya tapşırığı silmədən/üzərinə yazmadan təhlükəsiz sinxronizasiya
 async function syncDatabaseSqlSafely(forceSyncWorks = false) {
     const sqlFileCandidates = [
         path.join(__dirname, 'database.sql'),
@@ -426,27 +426,23 @@ async function syncDatabaseSqlSafely(forceSyncWorks = false) {
                 .map(s => s.replace(/^\s*(--.*?\r?\n)+/gm, '').trim())
                 .filter(s => s.length > 0 && !/^(CREATE\s+DATABASE|USE\s+)/i.test(s));
 
-            const [chemCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 12');
-            const [bioCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 10');
-            const [azCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 1');
-            const [engCountRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works WHERE subj = 13');
-            const hasChemWorks = !forceSyncWorks && (chemCountRows[0]?.cnt || 0) >= 124;
-            const hasBioWorks = !forceSyncWorks && (bioCountRows[0]?.cnt || 0) >= 110;
-            const hasAzWorks = !forceSyncWorks && (azCountRows[0]?.cnt || 0) >= 250;
-            const hasEngWorks = !forceSyncWorks && (engCountRows[0]?.cnt || 0) >= 57;
+            // Bazada artıq məlumatı olan cədvəlləri yoxlayırıq (Linux-da dəyişdirilmiş ballar qorunsun)
+            const [swTotalRows] = await db.query('SELECT COUNT(*) AS cnt FROM student_works');
+            const [etTotalRows] = await db.query('SELECT COUNT(*) AS cnt FROM exam_tasks');
+            const hasExistingWorks = !forceSyncWorks && (swTotalRows[0]?.cnt || 0) > 0;
+            const hasExistingTasks = !forceSyncWorks && (etTotalRows[0]?.cnt || 0) > 0;
 
             for (const stmt of statements) {
                 // Heç bir halda markers14 cədvəlindən müəllimləri silmə (Linux-da işləmiş müəllimlər qorunsun)
                 if (/^DELETE\s+FROM\s+`?markers14`?/i.test(stmt)) {
                     continue;
                 }
-                if (hasChemWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(8, 12, '1'")) {
+                // Bazada artıq student_works varsa, git pull / restart zamanı köhnə database.sql balları üzərinə yazılmasın
+                if (hasExistingWorks && (/^DELETE\s+.*student_works/i.test(stmt) || /^UPDATE\s+`?student_works`?/i.test(stmt) || /^INSERT\s+(?:IGNORE\s+)?INTO\s+`?student_works`?/i.test(stmt))) {
                     continue;
                 }
-                if (hasBioWorks && /^INSERT\s+INTO\s+student_works\s*\(task_id/i.test(stmt) && stmt.includes("(18, 10, '1'")) {
-                    continue;
-                }
-                if (hasAzWorks && /^INSERT\s+INTO\s+student_works/i.test(stmt) && (stmt.includes(", 1, 'Azərbaycan dili'") || stmt.includes(", 1, 'Ədəbiyyat'"))) {
+                // Bazada artıq exam_tasks varsa, maksimum bal və şəkil dəyişiklikləri üzərinə yazılmasın
+                if (hasExistingTasks && (/^DELETE\s+.*exam_tasks/i.test(stmt) || /^UPDATE\s+`?exam_tasks`?/i.test(stmt) || /^INSERT\s+(?:IGNORE\s+)?INTO\s+`?exam_tasks`?/i.test(stmt))) {
                     continue;
                 }
                 try {
@@ -3317,7 +3313,7 @@ app.post('/admin/api/recalculate-etalon', requireAdmin, async (request, response
             }
         }
 
-        const stats = await recalculateAllEvaluationsByEtalon(allowedSubjs, true);
+        const stats = await recalculateAllEvaluationsByEtalon(allowedSubjs, false);
         console.log(`Admin (${adminUser}) etalona görə yenidən hesablama apardı (fayl adına görə):`, stats);
 
         return response.json({
