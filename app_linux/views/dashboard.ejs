@@ -760,7 +760,10 @@
                 const isEnglishSubj = (typeof userSubj !== 'undefined' && Number(userSubj) === 13)
                     || (typeof user !== 'undefined' && Number(user.SUBJ) === 13)
                     || (typeof SUBJ === 'string' && (SUBJ.includes('İngilis') || SUBJ.includes('ingilis')));
-                const stage2Count = isEnglishSubj ? 10 : 25;
+                const isRussianSubj = (typeof userSubj !== 'undefined' && Number(userSubj) === 3)
+                    || (typeof user !== 'undefined' && Number(user.SUBJ) === 3)
+                    || (typeof SUBJ === 'string' && (SUBJ.includes('Rus') || SUBJ.includes('rus')));
+                const stage2Count = isEnglishSubj ? 10 : (isRussianSubj ? 15 : 25);
             %>
             <!-- 2-ci MƏRHƏLƏ KARTI -->
             <div class="stage-card">
