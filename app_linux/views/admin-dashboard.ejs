@@ -2172,7 +2172,7 @@
                                                                     </div>
                                                                     <button type="button" 
                                                                             class="btn-view-image" 
-                                                                            onclick="openAdminImageModal('<%= e.imagePath || "" %>', '<%= e.questionImage || "" %>', '<%= e.meyarImage || "" %>', 'Sual <%= qIdx + 1 %>: <%= e.file_name %>', 'İmtahan: <%= e.exam || "-" %> | Sual №: <%= e.question || "-" %><%= e.sub_field ? " | " + e.sub_field : "" %>', '<%= e.teacherScore %>', '<%= e.realScore %>', '<%= e.comment ? encodeURIComponent(e.comment) : "" %>', '<%= e.realNote ? encodeURIComponent(e.realNote) : "" %>', '<%= s.stage %>', <%= e.id %>, '<%= e.admin_rating || "" %>', '<%= e.admin_note ? encodeURIComponent(e.admin_note) : "" %>')" 
+                                                                            <% const _escJs = v => String(v || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/\r|\n/g, ' '); const _encUri = v => v ? encodeURIComponent(String(v)).replace(/'/g, '%27') : ''; %>onclick="openAdminImageModal('<%= _escJs(e.imagePath) %>', '<%= _escJs(e.questionImage) %>', '<%= _escJs(e.meyarImage) %>', 'Sual <%= qIdx + 1 %>: <%= _escJs(e.file_name) %>', 'İmtahan: <%= _escJs(e.exam || "-") %> | Sual №: <%= _escJs(e.question || "-") %><%= e.sub_field ? " | " + _escJs(e.sub_field) : "" %>', '<%= _escJs(e.teacherScore) %>', '<%= _escJs(e.realScore) %>', '<%= _encUri(e.comment) %>', '<%= _encUri(e.realNote) %>', '<%= _escJs(s.stage) %>', <%= e.id %>, '<%= _escJs(e.admin_rating) %>', '<%= _encUri(e.admin_note) %>')" 
                                                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                                                         <span>🖼️</span> Bax
                                                                     </button>
@@ -2688,6 +2688,15 @@
         let distCurrentPage = 1;
         let distPageSize = 10;
         let distRenderedOnce = false;
+
+        function safeEncodeUriComp(str) {
+            if (str === null || str === undefined) return '';
+            try {
+                return encodeURIComponent(String(str)).replace(/'/g, '%27');
+            } catch (e) {
+                return '';
+            }
+        }
 
         function escapeJsArg(str) {
             if (str === null || str === undefined) return '';
@@ -3416,7 +3425,7 @@
                                     <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
                                     <button type="button" 
                                             class="btn-view-image" 
-                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}${ev.sub_field ? " | " + ev.sub_field : ""}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}', '${encodeURIComponent(ev.admin_note || "")}')" 
+                                            onclick="openAdminImageModal('${escapeJsArg(ev.imagePath || "")}', '${escapeJsArg(ev.questionImage || "")}', '${escapeJsArg(ev.meyarImage || "")}', 'Sual ${idx + 1}: ${escapeJsArg(ev.file_name)}', 'İmtahan: ${escapeJsArg(ev.exam || "-")} | Sual №: ${escapeJsArg(ev.question || "-")}${ev.sub_field ? " | " + escapeJsArg(ev.sub_field) : ""}', '${escapeJsArg(ev.score || "")}', '${escapeJsArg(ev.realScore || "")}', '${safeEncodeUriComp(ev.comment || "")}', '${safeEncodeUriComp(ev.realNote || "")}', '${escapeJsArg(ev.stage || "")}', ${ev.id}, '${escapeJsArg(ev.admin_rating || "")}', '${safeEncodeUriComp(ev.admin_note || "")}')" 
                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                         <span>🖼️</span> Şəkilə bax
                                     </button>
@@ -3490,7 +3499,7 @@
                                     <span style="font-size: 12px; color: #64748b; font-weight: normal;">(İmtahan: ${ev.exam}, Sual №: ${ev.question})</span>
                                     <button type="button" 
                                             class="btn-view-image" 
-                                            onclick="openAdminImageModal('${ev.imagePath || ""}', '${ev.questionImage || ""}', '${ev.meyarImage || ""}', 'Sual ${idx + 1}: ${ev.file_name}', 'İmtahan: ${ev.exam || "-"} | Sual №: ${ev.question || "-"}${ev.sub_field ? " | " + ev.sub_field : ""}', '${ev.score || ""}', '${ev.realScore || ""}', '${encodeURIComponent(ev.comment || "")}', '${encodeURIComponent(ev.realNote || "")}', '${ev.stage || ""}', ${ev.id}, '${ev.admin_rating || ""}', '${encodeURIComponent(ev.admin_note || "")}')" 
+                                            onclick="openAdminImageModal('${escapeJsArg(ev.imagePath || "")}', '${escapeJsArg(ev.questionImage || "")}', '${escapeJsArg(ev.meyarImage || "")}', 'Sual ${idx + 1}: ${escapeJsArg(ev.file_name)}', 'İmtahan: ${escapeJsArg(ev.exam || "-")} | Sual №: ${escapeJsArg(ev.question || "-")}${ev.sub_field ? " | " + escapeJsArg(ev.sub_field) : ""}', '${escapeJsArg(ev.score || "")}', '${escapeJsArg(ev.realScore || "")}', '${safeEncodeUriComp(ev.comment || "")}', '${safeEncodeUriComp(ev.realNote || "")}', '${escapeJsArg(ev.stage || "")}', ${ev.id}, '${escapeJsArg(ev.admin_rating || "")}', '${safeEncodeUriComp(ev.admin_note || "")}')" 
                                             title="Tələbənin yazı işinə, suala və meyara bax">
                                         <span>🖼️</span> Şəkilə bax
                                     </button>
