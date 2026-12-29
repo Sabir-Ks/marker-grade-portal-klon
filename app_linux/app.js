@@ -2949,12 +2949,60 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             }
         }
 
-        // 3. Sheet: Müəllimlərin Ümumi İmtahan Statusu
+        // 3. Sheet: Müəllimlərin Ümumi İmtahan Statusu (hər mərhələ/hissə üzrə ən son tamamlanmış sessiya)
         const sessionMap = {};
         for (const s of sessions) {
             if (!sessionMap[s.marker_fin]) sessionMap[s.marker_fin] = {};
-            sessionMap[s.marker_fin][`${s.stage}_${s.part}`] = s;
+            const spKey = `${s.stage}_${s.part}`;
+            if (!sessionMap[s.marker_fin][spKey]) {
+                sessionMap[s.marker_fin][spKey] = s;
+            }
         }
+
+        // 4. Sheet üçün Admin Qiymətləndirmə Statistikası hesablaması (seçilmiş fənn / admin üzrə)
+        let statParticipatedCount = 0;
+        let statGreenTeachersCount = 0;
+        let statYellowTeachersCount = 0;
+        let statTotalTam = 0;
+        let statTotalQismen = 0;
+        let statTotalSehv = 0;
+
+        for (const t of teachers) {
+            const uSess = sessionMap[t.FIN] || {};
+            const s1p1Sess = uSess['1_1'];
+            const s1p2Sess = uSess['1_2'];
+            const s2p1Sess = uSess['2_1'];
+            const s2p2Sess = uSess['2_2'];
+
+            const participated = Boolean(s1p1Sess || s1p2Sess || s2p1Sess || s2p2Sess);
+            if (!participated) continue;
+            statParticipatedCount++;
+
+            const e11 = s1p1Sess ? (evalsBySession[s1p1Sess.id] || []) : [];
+            const e12 = s1p2Sess ? (evalsBySession[s1p2Sess.id] || []) : [];
+            const e21 = s2p1Sess ? (evalsBySession[s2p1Sess.id] || []) : [];
+            const e22 = s2p2Sess ? (evalsBySession[s2p2Sess.id] || []) : [];
+
+            const ratingSummary = computeTeacherAdminRatingStatus(e11, e12, e21, e22);
+            if (ratingSummary.status === 'green') statGreenTeachersCount++;
+            else if (ratingSummary.status === 'yellow') statYellowTeachersCount++;
+
+            const latestEvals = [...e11, ...e12, ...e21, ...e22];
+            for (const ev of latestEvals) {
+                const r = ev.admin_rating ? String(ev.admin_rating).trim() : '';
+                if (r === 'Tam') statTotalTam++;
+                else if (r === 'Qismən') statTotalQismen++;
+                else if (r === 'Səhv') statTotalSehv++;
+            }
+        }
+
+        const statGreenPct = formatStatPercent(statGreenTeachersCount, statParticipatedCount).pctStr;
+        const statYellowPct = formatStatPercent(statYellowTeachersCount, statParticipatedCount).pctStr;
+        const selectedSubjLabel = selectedSubj !== 'all'
+            ? getSubjectName(selectedSubj)
+            : (isSuperAdmin
+                ? 'Bütün Fənlər'
+                : `Bütün Fənlərim (${(adminInfo.allowedSubjs || []).map(id => getSubjectName(id)).join(', ')})`);
 
         const teacherStatusRows = teachers.map(t => {
             const userSessions = sessionMap[t.FIN] || {};
@@ -3011,6 +3059,25 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             { wch: 16 }, { wch: 30 }, { wch: 14 }, { wch: 22 }, { wch: 32 }, { wch: 22 }, { wch: 28 }
         ];
         xlsx.utils.book_append_sheet(wb, wsTeachers, 'Müəllimlərin Statusu');
+
+        // 4. Sheet: Admin Qiymətləndirmə Statistikası (adminin özünə və seçilmiş fənnə uyğun)
+        const adminStatDateStr = new Date().toISOString().substring(0, 10);
+        const adminStatsAoa = [
+            ['Göstərici', 'Dəyər'],
+            ['Admin', adminInfo.name || adminUser],
+            ['Seçilmiş Fənn', selectedSubjLabel],
+            ['Tarix', adminStatDateStr],
+            ['', ''],
+            ['Tam qiymət sayı', statTotalTam],
+            ['Qismən qiymət sayı', statTotalQismen],
+            ['Səhv (Natamam) qiymət sayı', statTotalSehv],
+            ['Ümumi qiymətləndirilmiş müəllim sayı (faizi)', `${statGreenTeachersCount} (${statGreenPct})`],
+            ['Qismən qiymətləndirilmiş müəllim sayı (faizi)', `${statYellowTeachersCount} (${statYellowPct})`],
+            ['Ümumi iştirak etmiş müəllim sayı', statParticipatedCount]
+        ];
+        const wsAdminStats = xlsx.utils.aoa_to_sheet(adminStatsAoa);
+        wsAdminStats['!cols'] = [{ wch: 46 }, { wch: 34 }];
+        xlsx.utils.book_append_sheet(wb, wsAdminStats, 'Admin Statistikası');
 
         const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
 

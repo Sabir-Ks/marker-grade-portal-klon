@@ -3222,6 +3222,11 @@
         // Cari filtr parametrlərinə uyğun olaraq Excel faylı yükləmək
         function exportAnswersToExcel() {
             let url = '/admin/export-excel?';
+            const subjSelectEl = document.getElementById('adminSubjSelect');
+            const activeSubj = subjSelectEl ? subjSelectEl.value : '<%= selectedSubj %>';
+            if (activeSubj) {
+                url += 'subj=' + encodeURIComponent(activeSubj) + '&';
+            }
             if (answersStageFilter && answersStageFilter !== 'all') {
                 url += 'stage=' + encodeURIComponent(answersStageFilter) + '&';
             }
