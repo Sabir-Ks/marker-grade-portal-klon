@@ -2959,13 +2959,17 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             }
         }
 
-        // 4. Sheet üçün Admin Qiymətləndirmə Statistikası hesablaması (seçilmiş fənn / admin üzrə)
+        // 4. və 5. Sheet üçün Admin Statistikası və Marker Statistikası hesablaması (seçilmiş fənn / admin üzrə)
         let statParticipatedCount = 0;
         let statGreenTeachersCount = 0;
         let statYellowTeachersCount = 0;
         let statTotalTam = 0;
         let statTotalQismen = 0;
         let statTotalSehv = 0;
+        let statTotalEmpty = 0;
+        let statTotalTasks = 0;
+        const markerStatsParticipated = [];
+        const markerStatsNotParticipated = [];
 
         for (const t of teachers) {
             const uSess = sessionMap[t.FIN] || {};
@@ -2975,7 +2979,20 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             const s2p2Sess = uSess['2_2'];
 
             const participated = Boolean(s1p1Sess || s1p2Sess || s2p1Sess || s2p2Sess);
-            if (!participated) continue;
+            if (!participated) {
+                markerStatsNotParticipated.push({
+                    'Müəllimin FİN-i': t.FIN,
+                    'Müəllimin S.A.A.': t.SAA,
+                    'Fənn': getSubjectName(t.SUBJ),
+                    'Cəmi Tapşırıq': 0,
+                    'Tam': 0,
+                    'Qismən': 0,
+                    'Səhv': 0,
+                    'Boş (Qiymətləndirilməyib)': 0,
+                    'Qiymətləndirmə Statusu': 'İştirak etməyib'
+                });
+                continue;
+            }
             statParticipatedCount++;
 
             const e11 = s1p1Sess ? (evalsBySession[s1p1Sess.id] || []) : [];
@@ -2988,13 +3005,53 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             else if (ratingSummary.status === 'yellow') statYellowTeachersCount++;
 
             const latestEvals = [...e11, ...e12, ...e21, ...e22];
+            let mTam = 0;
+            let mQismen = 0;
+            let mSehv = 0;
             for (const ev of latestEvals) {
                 const r = ev.admin_rating ? String(ev.admin_rating).trim() : '';
-                if (r === 'Tam') statTotalTam++;
-                else if (r === 'Qismən') statTotalQismen++;
-                else if (r === 'Səhv') statTotalSehv++;
+                if (r === 'Tam') mTam++;
+                else if (r === 'Qismən') mQismen++;
+                else if (r === 'Səhv') mSehv++;
             }
+            const mTotal = latestEvals.length;
+            const mEmpty = mTotal - (mTam + mQismen + mSehv);
+
+            statTotalTasks += mTotal;
+            statTotalTam += mTam;
+            statTotalQismen += mQismen;
+            statTotalSehv += mSehv;
+            statTotalEmpty += mEmpty;
+
+            let statusText = 'Qiymətləndirilməyib';
+            if (ratingSummary.status === 'green') statusText = 'Tam qiymətləndirilib (Yaşıl)';
+            else if (ratingSummary.status === 'yellow') statusText = 'Qismən qiymətləndirilib (Sarı)';
+
+            markerStatsParticipated.push({
+                'Müəllimin FİN-i': t.FIN,
+                'Müəllimin S.A.A.': t.SAA,
+                'Fənn': getSubjectName(t.SUBJ),
+                'Cəmi Tapşırıq': mTotal,
+                'Tam': mTam,
+                'Qismən': mQismen,
+                'Səhv': mSehv,
+                'Boş (Qiymətləndirilməyib)': mEmpty,
+                'Qiymətləndirmə Statusu': statusText
+            });
         }
+
+        const markerStatsRows = [...markerStatsParticipated, ...markerStatsNotParticipated];
+        markerStatsRows.push({
+            'Müəllimin FİN-i': 'CƏMİ',
+            'Müəllimin S.A.A.': `İştirak edən: ${statParticipatedCount} / Cəmi: ${teachers.length}`,
+            'Fənn': selectedSubj !== 'all' ? getSubjectName(selectedSubj) : 'Hamısı',
+            'Cəmi Tapşırıq': statTotalTasks,
+            'Tam': statTotalTam,
+            'Qismən': statTotalQismen,
+            'Səhv': statTotalSehv,
+            'Boş (Qiymətləndirilməyib)': statTotalEmpty,
+            'Qiymətləndirmə Statusu': `Yaşıl: ${statGreenTeachersCount} | Sarı: ${statYellowTeachersCount}`
+        });
 
         const statGreenPct = formatStatPercent(statGreenTeachersCount, statParticipatedCount).pctStr;
         const statYellowPct = formatStatPercent(statYellowTeachersCount, statParticipatedCount).pctStr;
@@ -3078,6 +3135,14 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
         const wsAdminStats = xlsx.utils.aoa_to_sheet(adminStatsAoa);
         wsAdminStats['!cols'] = [{ wch: 46 }, { wch: 34 }];
         xlsx.utils.book_append_sheet(wb, wsAdminStats, 'Admin Statistikası');
+
+        // 5. Sheet: Marker Statistikası (hər marker üzrə Tam / Qismən / Səhv / Boş sayı)
+        const wsMarkerStats = xlsx.utils.json_to_sheet(markerStatsRows);
+        wsMarkerStats['!cols'] = [
+            { wch: 16 }, { wch: 34 }, { wch: 24 }, { wch: 15 },
+            { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 26 }, { wch: 30 }
+        ];
+        xlsx.utils.book_append_sheet(wb, wsMarkerStats, 'Marker Statistikası');
 
         const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
 
