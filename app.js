@@ -2986,8 +2986,11 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                     'Fənn': getSubjectName(t.SUBJ),
                     'Cəmi Tapşırıq': 0,
                     'Tam': 0,
+                    'Tam (%)': '0%',
                     'Qismən': 0,
+                    'Qismən (%)': '0%',
                     'Səhv': 0,
+                    'Səhv (%)': '0%',
                     'Boş (Qiymətləndirilməyib)': 0,
                     'Qiymətləndirmə Statusu': 'İştirak etməyib'
                 });
@@ -3018,7 +3021,8 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                 else if (r === 'Səhv') mSehv++;
             }
             const mTotal = latestEvals.length;
-            const mEmpty = mTotal - (mTam + mQismen + mSehv);
+            const mRatedTotal = mTam + mQismen + mSehv;
+            const mEmpty = mTotal - mRatedTotal;
 
             statTotalTasks += mTotal;
             statTotalTam += mTam;
@@ -3036,12 +3040,20 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
                 'Fənn': getSubjectName(t.SUBJ),
                 'Cəmi Tapşırıq': mTotal,
                 'Tam': mTam,
+                'Tam (%)': formatStatPercent(mTam, mRatedTotal).pctStr,
                 'Qismən': mQismen,
+                'Qismən (%)': formatStatPercent(mQismen, mRatedTotal).pctStr,
                 'Səhv': mSehv,
+                'Səhv (%)': formatStatPercent(mSehv, mRatedTotal).pctStr,
                 'Boş (Qiymətləndirilməyib)': mEmpty,
                 'Qiymətləndirmə Statusu': statusText
             });
         }
+
+        const statTotalRated = statTotalTam + statTotalQismen + statTotalSehv;
+        const statTamPct = formatStatPercent(statTotalTam, statTotalRated).pctStr;
+        const statQismenPct = formatStatPercent(statTotalQismen, statTotalRated).pctStr;
+        const statSehvPct = formatStatPercent(statTotalSehv, statTotalRated).pctStr;
 
         const markerStatsRows = [...markerStatsParticipated, ...markerStatsNotParticipated];
         markerStatsRows.push({
@@ -3050,8 +3062,11 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             'Fənn': selectedSubj !== 'all' ? getSubjectName(selectedSubj) : 'Hamısı',
             'Cəmi Tapşırıq': statTotalTasks,
             'Tam': statTotalTam,
+            'Tam (%)': statTamPct,
             'Qismən': statTotalQismen,
+            'Qismən (%)': statQismenPct,
             'Səhv': statTotalSehv,
+            'Səhv (%)': statSehvPct,
             'Boş (Qiymətləndirilməyib)': statTotalEmpty,
             'Qiymətləndirmə Statusu': `Yaşıl: ${statGreenTeachersCount} | Sarı: ${statYellowTeachersCount}`
         });
@@ -3128,9 +3143,9 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             ['Seçilmiş Fənn', selectedSubjLabel],
             ['Tarix', adminStatDateStr],
             ['', ''],
-            ['Tam qiymət sayı', statTotalTam],
-            ['Qismən qiymət sayı', statTotalQismen],
-            ['Səhv (Natamam) qiymət sayı', statTotalSehv],
+            ['Tam qiymət sayı (faizi)', `${statTotalTam} (${statTamPct})`],
+            ['Qismən qiymət sayı (faizi)', `${statTotalQismen} (${statQismenPct})`],
+            ['Səhv (Natamam) qiymət sayı (faizi)', `${statTotalSehv} (${statSehvPct})`],
             ['Ümumi qiymətləndirilmiş müəllim sayı (faizi)', `${statGreenTeachersCount} (${statGreenPct})`],
             ['Qismən qiymətləndirilmiş müəllim sayı (faizi)', `${statYellowTeachersCount} (${statYellowPct})`],
             ['Ümumi iştirak etmiş müəllim sayı', statParticipatedCount]
@@ -3139,11 +3154,12 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
         wsAdminStats['!cols'] = [{ wch: 46 }, { wch: 34 }];
         xlsx.utils.book_append_sheet(wb, wsAdminStats, 'Admin Statistikası');
 
-        // 5. Sheet: Marker Statistikası (hər marker üzrə Tam / Qismən / Səhv / Boş sayı)
+        // 5. Sheet: Marker Statistikası (hər marker üzrə Tam / Qismən / Səhv / Boş sayı və faizləri)
         const wsMarkerStats = xlsx.utils.json_to_sheet(markerStatsRows);
         wsMarkerStats['!cols'] = [
             { wch: 16 }, { wch: 34 }, { wch: 24 }, { wch: 15 },
-            { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 26 }, { wch: 30 }
+            { wch: 10 }, { wch: 11 }, { wch: 12 }, { wch: 13 }, { wch: 10 }, { wch: 11 },
+            { wch: 26 }, { wch: 30 }
         ];
         xlsx.utils.book_append_sheet(wb, wsMarkerStats, 'Marker Statistikası');
 
