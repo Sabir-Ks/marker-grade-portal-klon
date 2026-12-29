@@ -3004,7 +3004,10 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
             if (ratingSummary.status === 'green') statGreenTeachersCount++;
             else if (ratingSummary.status === 'yellow') statYellowTeachersCount++;
 
-            const latestEvals = [...e11, ...e12, ...e21, ...e22];
+            // Hər mərhələdə 1-ci və 2-ci hissə eyni tapşırıqlar olduğu üçün 2-ci hissə varsa onu, yoxdursa 1-ci hissəni götürürük (təkrar sayılmasın: məs. İngilis dili 5+10=15)
+            const stage1Evals = e12.length > 0 ? e12 : e11;
+            const stage2Evals = e22.length > 0 ? e22 : e21;
+            const latestEvals = [...stage1Evals, ...stage2Evals];
             let mTam = 0;
             let mQismen = 0;
             let mSehv = 0;
