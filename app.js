@@ -3150,8 +3150,19 @@ app.get('/admin/export-excel', requireAdmin, async (request, response) => {
         const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
 
         const dateStr = new Date().toISOString().substring(0, 10);
-        const subjTag = selectedSubj !== 'all' ? `_${getSubjectName(selectedSubj)}` : '';
-        response.setHeader('Content-Disposition', `attachment; filename="dim_marker_ballar${subjTag}_${dateStr}.xlsx"`);
+        const rawSubjName = selectedSubj !== 'all' ? getSubjectName(selectedSubj) : '';
+        const asciiSubjTag = rawSubjName
+            ? '_' + rawSubjName
+                .replace(/[Əə]/g, 'e').replace(/[Öö]/g, 'o').replace(/[Üü]/g, 'u')
+                .replace(/[Ğğ]/g, 'g').replace(/[Şş]/g, 's').replace(/[Çç]/g, 'c')
+                .replace(/[İIı]/g, 'i')
+                .replace(/[^a-zA-Z0-9_-]+/g, '_')
+                .replace(/^_+|_+$/g, '')
+            : '';
+        const utf8SubjTag = rawSubjName ? `_${rawSubjName.replace(/[\\/:*?"<>|]+/g, '_')}` : '';
+        const asciiFilename = `dim_marker_ballar${asciiSubjTag}_${dateStr}.xlsx`;
+        const utf8Filename = `dim_marker_ballar${utf8SubjTag}_${dateStr}.xlsx`;
+        response.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(utf8Filename)}`);
         response.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         response.send(buf);
 
